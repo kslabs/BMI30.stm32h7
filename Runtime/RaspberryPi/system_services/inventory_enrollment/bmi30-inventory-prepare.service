@@ -1,0 +1,13 @@
+[Unit]
+Description=Prepare BMI30 registration for this physical CM5
+After=local-fs.target bmi30-usb-adopt.service bmi30-refresh-network-identity.service
+Before=bmi30-agent.service bmi30-tunnel.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/bmi30-inventory/enrollment.py
+RemainAfterExit=yes
+TimeoutStartSec=90
+
+[Install]
+WantedBy=multi-user.target

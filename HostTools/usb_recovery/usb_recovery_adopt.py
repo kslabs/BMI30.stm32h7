@@ -87,7 +87,10 @@ def configure_host(root, actual, *, own):
     text=re.sub(r'^127\.0\.1\.1\s+.*$', '127.0.1.1\t'+hostname(actual),text,flags=re.M);atomic(hosts,text.encode(),0o644)
 
 def configure_identity(root, actual):
-    agent_verified=own_identity(root,actual);own_host=root/'home/techaid/Documents/host'
+    # personalize() already verified the settings snapshot and its CM5 serial.
+    try:agent_verified=own_identity(root,actual)
+    except (Refused, ValueError):agent_verified=False
+    own_host=root/'home/techaid/Documents/host'
     if not isinstance(read_json(own_host/'bmi30_config.json'),dict):raise Refused('Сохранённые настройки не читаются.')
     copied=0
     for pattern in ('*.json','*.npz','*.npy'):
@@ -105,8 +108,7 @@ def configure_identity(root, actual):
         if target.is_dir():shutil.rmtree(target)
         if agent_verified and (root/directory).is_dir():shutil.copytree(root/directory,target,symlinks=False)
     unmask('bmi30-core')
-    if agent_verified:unmask('bmi30-agent')
-    else:mask('bmi30-agent')
+    unmask('bmi30-agent')  # Hub enrollment is independent of imported credentials.
     configure_host(root,actual,own=True)
     return {'own_settings_files':copied,'agent_identity_imported':agent_verified}
 
@@ -196,7 +198,7 @@ def personalize(image, actual, snapshot=SNAPSHOT, network_fallback=None):
     else:
         for directory in ('etc/bmi30-agent','var/lib/bmi30-agent'):
             if live(directory).is_dir():shutil.rmtree(live(directory))
-        unmask('bmi30-core');mask('bmi30-agent')
+        unmask('bmi30-core');unmask('bmi30-agent')
         source=read_json(root/'home/techaid/Documents/host/bmi30_config.json',{})
         minimal={key:source[key] for key in ('portal_auth','engineer_auth') if key in source}
         for pattern in ('*.json','*.npz','*.npy'):
