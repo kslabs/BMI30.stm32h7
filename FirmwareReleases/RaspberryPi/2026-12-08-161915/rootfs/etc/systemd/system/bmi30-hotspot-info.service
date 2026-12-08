@@ -1,0 +1,15 @@
+[Unit]
+Description=BMI30 Hotspot Info Web Page
+After=network-online.target NetworkManager.service bmi30-ethernet-portal-dnsmasq.service
+Wants=network-online.target bmi30-ethernet-portal-dnsmasq.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/bmi30-hotspot-info-server.py
+Restart=always
+RestartSec=2
+EnvironmentFile=-/etc/default/bmi30-hotspot-info
+Environment=BMI30_HOTSPOT_IP=10.42.0.1
+
+[Install]
+WantedBy=multi-user.target
