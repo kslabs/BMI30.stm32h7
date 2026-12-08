@@ -1,0 +1,22 @@
+# /etc/systemd/system/bmi30-core.service
+[Unit]
+Description=BMI30 core service
+After=local-fs.target
+
+[Service]
+Type=simple
+User=techaid
+Group=techaid
+WorkingDirectory=/home/techaid/Documents
+Environment=PYTHONUNBUFFERED=1
+Environment=QT_QPA_PLATFORM=offscreen
+RuntimeDirectory=bmi30-lgpio
+RuntimeDirectoryMode=0700
+Environment=LG_WD=/run/bmi30-lgpio
+EnvironmentFile=-/home/techaid/Documents/host/bmi30_split_active_version.env
+ExecStart=/bin/bash -lc 'cd /home/techaid/Documents; PY="${BMI30_PYTHON:-}"; if [ -z "$PY" ]; then if [ -x .usbvenv/bin/python ]; then PY=.usbvenv/bin/python; elif [ -x .venv/bin/python ]; then PY=.venv/bin/python; else PY=python3; fi; fi; if [ -z "${BMI30_CORE_PATH:-}" ] || [ ! -f "$BMI30_CORE_PATH" ]; then BMI30_CORE_PATH="$(find host -maxdepth 1 -type f -name "BMI30.001.py.*" | sort -V | tail -n 1)"; fi; exec "$PY" /usr/local/lib/bmi30/bmi30_core_bootstrap.py "${BMI30_CORE_PATH:-host/BMI30.001.py}"'
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

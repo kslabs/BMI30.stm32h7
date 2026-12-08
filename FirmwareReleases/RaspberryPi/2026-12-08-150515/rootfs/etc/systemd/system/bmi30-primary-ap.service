@@ -1,0 +1,12 @@
+[Unit]
+Description=Prepare the primary CM5 Wi-Fi interface for the local BMI30 access point
+After=local-fs.target bmi30-usb-adopt.service
+Before=bmi30-channel-policy.service NetworkManager.service bmi30-hotspot.service
+RequiresMountsFor=/home/techaid/Documents/host
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/python3 -IB /usr/local/lib/bmi30-offline-hotspot-fix/primary_ap.py --prepare
+RemainAfterExit=yes
+TimeoutStartSec=90

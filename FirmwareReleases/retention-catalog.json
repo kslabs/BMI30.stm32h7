@@ -1152,6 +1152,16 @@
       "path": "FirmwareReleases/RaspberryPi/2026-11-06-151000"
     },
     {
+      "release": "RaspberryPi/2026-12-08-150515",
+      "date": "2026-12-08",
+      "tier": "rollback",
+      "files": 5,
+      "path": "archives/rollback-releases/RaspberryPi/2026-12-08-150515",
+      "sha256": "8df4c3d3004ffa4e22b5cddda9426febafca8ab94aa643efde624f43a3fad9cc",
+      "tag": "rollback/raspberry-2026-12-08-150515",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-08-150515/release.json"
+    },
+    {
       "release": "STM32/1.2.44",
       "date": "2026-08-29",
       "tier": "delete",
@@ -1283,10 +1293,11 @@
     }
   ],
   "counts": {
-    "rollback": 116,
+    "rollback": 117,
     "archive": 53,
     "current": 5,
     "delete": 1
   },
-  "remote_scope": "GitHub stores retained Git snapshots via rollback/ and archive/ tags; local release payloads stay local."
+  "remote_scope": "GitHub stores retained Git snapshots via rollback/ and archive/ tags; local release payloads stay local.",
+  "last_registration_date": "2026-12-08"
 }

@@ -1,0 +1,13 @@
+[Unit]
+Description=Ensure BMI30 Ethernet portal is enabled on every boot
+After=local-fs.target NetworkManager.service
+Wants=NetworkManager.service
+ConditionPathExists=/usr/local/sbin/bmi30-setup-ethernet-portal.sh
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/bmi30-setup-ethernet-portal.sh install
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

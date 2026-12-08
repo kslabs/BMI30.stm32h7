@@ -1,0 +1,29 @@
+[Unit]
+Description=BMI30 scoped central Wi-Fi RAM candidates
+After=NetworkManager.service bmi30-agent.service bmi30-network.service
+Wants=NetworkManager.service bmi30-agent.service bmi30-network.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -B /opt/bmi30-central-wifi/daemon.py
+Restart=on-failure
+RestartSec=15
+Nice=15
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+RuntimeDirectory=bmi30-central-wifi
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+ReadWritePaths=/run/bmi30-central-wifi
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target
