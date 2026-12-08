@@ -1,0 +1,7 @@
+[Unit]
+Description=Observe BMI30 local routing addresses
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=90s
+AccuracySec=15s

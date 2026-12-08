@@ -1,0 +1,249 @@
+#!/usr/bin/python3 -I
+"""Checked recovery of the shared USB VBUS switch on BMI30 CM5 carriers."""
+import contextlib
+import errno
+import fcntl
+import os
+from pathlib import Path
+import re
+import select
+import signal
+import stat
+import subprocess
+import sys
+import time
+
+
+ON = '42: a2 pd | hi // USB_VBUS_EN/GPIO42 = VBUS_EN1'
+OFF = '42: op dl pd | lo // USB_VBUS_EN/GPIO42 = output'
+SYSTEM_ENV = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C'}
+USB = Path('/sys/bus/usb/devices')
+BLOCK = Path('/sys/class/block')
+NATIVE = Path('/var/lib/bmi30-usb-recovery')
+CLOUD_LOCK = Path('/home/techaid/Documents/.bmi30_cloud_sync/server_operation.lock')
+
+
+class Refused(Exception):
+    pass
+
+
+def command(*args):
+    return subprocess.run(args, capture_output=True, text=True, timeout=3, check=True,
+                          cwd='/', env=SYSTEM_ENV).stdout.strip()
+
+
+def read(path):
+    return path.read_text().strip()
+
+
+def ensure_emmc():
+    if b'raspberrypi,5-compute-module' not in Path('/proc/device-tree/compatible').read_bytes().split(b'\0'):
+        raise Refused('CM5 required')
+    if (command('findmnt', '-nro', 'SOURCE', '--mountpoint', '/') != '/dev/mmcblk0p2'
+            or command('findmnt', '-nro', 'SOURCE', '--mountpoint', '/boot/firmware') != '/dev/mmcblk0p1'
+            or read(BLOCK / 'mmcblk0/device/type') != 'MMC'):
+        raise Refused('root and boot must both be on eMMC')
+
+
+def hold_media_locks(stack):
+    # The portal uses start.lock when queuing and worker.lock until media
+    # verification is complete. The cloud updater and worker share the third.
+    NATIVE.mkdir(mode=0o700, exist_ok=True)
+    meta = NATIVE.lstat()
+    if not stat.S_ISDIR(meta.st_mode) or meta.st_uid != 0 or meta.st_mode & 0o022:
+        raise Refused('native USB worker state directory is untrusted')
+    for filename in (NATIVE / 'start.lock', NATIVE / 'worker.lock', CLOUD_LOCK):
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+        if filename != CLOUD_LOCK:
+            flags |= os.O_CREAT
+        try:
+            fd = os.open(filename, flags, 0o600)
+        except FileNotFoundError:
+            if filename != CLOUD_LOCK:
+                raise
+            # A new clone may never have used the cloud updater. The two
+            # root-owned native locks already exclude all USB worker jobs.
+            continue
+        stack.callback(os.close, fd)
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise Refused('invalid media worker lock')
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if command('systemctl', 'list-units', '--no-legend', '--plain', '--no-pager',
+               '--state=activating,active,deactivating,reloading', 'bmi30-usb-write-*'):
+        raise Refused('native USB media operation is in progress')
+
+
+def pin_state():
+    chips = re.findall(r'^(gpiochip\d+) \[pinctrl-rp1\]', command('gpiodetect'), re.MULTILINE)
+    if len(chips) != 1:
+        raise Refused('RP1 GPIO chip not identified')
+    if not re.search(r'^\s*line\s+42:\s+"USB_VBUS_EN"\s+unused\s+output\s+active-high\s*$',
+                     command('gpioinfo', chips[0]), re.MULTILINE):
+        raise Refused('RP1 GPIO42 is occupied or has an unexpected identity')
+    state = ' '.join(command('pinctrl', 'get', '42').split())
+    if state not in (ON, OFF):
+        raise Refused('unexpected GPIO42 mux or pull state')
+    return state
+
+
+def usb_disk(usb=USB, blocks=BLOCK):
+    """Allow one BMI30 and one exclusively verifiable removable USB disk."""
+    ports = list(usb.iterdir())
+    if not any(re.fullmatch(r'usb\d+', p.name) for p in ports):
+        raise Refused('USB topology unavailable')
+    media = None
+    targets = 0
+    for port in ports:
+        if ':' in port.name or re.fullmatch(r'usb\d+', port.name):
+            continue
+        if not re.fullmatch(r'\d+-\d+', port.name):
+            raise Refused('unexpected USB hub or topology')
+        ids = tuple(read(port / key).lower() for key in ('idVendor', 'idProduct'))
+        interfaces = [p for p in ports if p.name.startswith(port.name + ':')]
+        classes = [read(p / 'bInterfaceClass').lower() for p in interfaces]
+        if ids == ('cafe', '4001') and '08' not in classes:
+            targets += 1
+            if targets > 1:
+                raise Refused('multiple BMI30 devices attached')
+        elif classes == ['08'] and not media:
+            media = port.resolve(strict=True)
+        else:
+            raise Refused('another USB device is attached (' + port.name + ')')
+    disks = []
+    for device in blocks.iterdir():
+        path = device.resolve(strict=True)
+        if not any(re.fullmatch(r'usb\d+', part) for part in path.parts):
+            continue
+        if media is None or media not in path.parents:
+            raise Refused('unidentified USB block device')
+        if not (device / 'partition').exists():
+            disks.append(device)
+    if media is None and not disks:
+        return None
+    if len(disks) != 1 or not re.fullmatch(r'sd[a-z]+', disks[0].name) or read(disks[0] / 'removable') != '1':
+        raise Refused('USB medium is not one identifiable removable disk')
+    return disks[0]
+
+
+def disk_nodes(disk):
+    parts = [p for p in disk.iterdir() if (p / 'partition').is_file()]
+    nodes = {}
+    for node in (disk, *parts):
+        major, minor = map(int, read(node / 'dev').split(':'))
+        number = os.makedev(major, minor)
+        info = os.stat('/dev/' + node.name)
+        if not stat.S_ISBLK(info.st_mode) or info.st_rdev != number:
+            raise Refused('USB block device identity changed')
+        nodes[number] = node
+    return nodes
+
+
+def media_idle(nodes, own_fd=None):
+    for node in nodes.values():
+        if any((node / 'holders').iterdir()) or any(int(x) for x in read(node / 'inflight').split()):
+            raise Refused('USB medium has holders or outstanding I/O')
+    device_ids = {f'{os.major(n)}:{os.minor(n)}' for n in nodes}
+    if any(line.split()[2] in device_ids for line in Path('/proc/self/mountinfo').read_text().splitlines()):
+        raise Refused('USB medium mounted')
+    for line in Path('/proc/swaps').read_text().splitlines()[1:]:
+        # procfs escapes spaces and backslashes as octal.
+        swap = re.sub(r'\\([0-7]{3})', lambda m: chr(int(m[1], 8)), line.split()[0])
+        info = os.stat(swap)
+        if info.st_dev in nodes or (stat.S_ISBLK(info.st_mode) and info.st_rdev in nodes):
+            raise Refused('USB medium used for swap')
+    own = str(os.getpid())
+    for proc in Path('/proc').iterdir():
+        if not proc.name.isdecimal():
+            continue
+        try:
+            for descriptor in (proc / 'fd').iterdir():
+                if proc.name == own and descriptor.name == str(own_fd):
+                    continue
+                try:
+                    info = descriptor.stat()
+                except OSError as exc:
+                    if exc.errno in (errno.ENOENT, errno.ESRCH):
+                        continue
+                    raise
+                if stat.S_ISBLK(info.st_mode) and info.st_rdev in nodes:
+                    raise Refused('USB medium has an open raw device descriptor')
+        except OSError as exc:
+            if exc.errno not in (errno.ENOENT, errno.ESRCH):
+                raise
+
+
+def set_pin(*args):
+    command('pinctrl', 'set', '42', *args)
+
+
+def read_pin():
+    return ' '.join(command('pinctrl', 'get', '42').split())
+
+
+def pulse(initial):
+    try:
+        if initial == ON:
+            set_pin('op', 'dl', 'pd')
+            if read_pin() != OFF:
+                raise RuntimeError('VBUS did not switch off')
+            time.sleep(3)
+    finally:
+        for _ in range(3):
+            try:
+                set_pin('a2', 'pd')
+                if read_pin() == ON:
+                    break
+            except (OSError, subprocess.SubprocessError):
+                pass
+            time.sleep(0.1)
+        else:
+            raise RuntimeError('VBUS enable alternate function could not be restored')
+
+
+def run():
+    if os.geteuid() != 0 or len(sys.argv) != 1:
+        raise Refused('expected fixed no-argument privileged helper')
+    ensure_emmc()
+    with contextlib.ExitStack() as stack:
+        hold_media_locks(stack)
+        initial = pin_state()
+        disk = usb_disk()
+        fd = None
+        nodes = {}
+        if disk is not None:
+            nodes = disk_nodes(disk)
+            disk_seq = read(disk / 'diskseq')
+            if not disk_seq.isdecimal():
+                raise Refused('disk sequence unavailable')
+            disk_number = next(number for number, node in nodes.items() if node == disk)
+            media_idle(nodes)
+            fd = os.open('/dev/' + disk.name, os.O_RDONLY | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC)
+            stack.callback(os.close, fd)
+            if os.fstat(fd).st_rdev != disk_number:
+                raise Refused('exclusive descriptor does not match the USB disk')
+            os.fsync(fd)
+            media_idle(nodes, fd)
+        print('READY', flush=True)
+        if not select.select([sys.stdin], [], [], 4)[0] or sys.stdin.buffer.readline(4) != b'GO\n':
+            raise Refused('cancelled')
+        if pin_state() != initial or usb_disk() != disk:
+            raise Refused('USB or GPIO topology changed')
+        if fd is not None:
+            if disk_nodes(disk) != nodes or read(disk / 'diskseq') != disk_seq:
+                raise Refused('USB medium changed')
+            media_idle(nodes, fd)
+        signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGQUIT})
+        try:
+            pulse(initial)
+        except Exception as exc:
+            print('ERROR ' + str(exc), flush=True)
+            return
+        print('OK ' + ('VBUS restored from low' if initial == OFF else 'VBUS off 3 s, restored'), flush=True)
+
+
+if __name__ == '__main__':
+    try:
+        run()
+    except (Refused, OSError, ValueError, subprocess.SubprocessError) as exc:
+        print('REFUSED ' + str(exc), flush=True)

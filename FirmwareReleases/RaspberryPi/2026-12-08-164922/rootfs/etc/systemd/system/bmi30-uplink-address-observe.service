@@ -1,0 +1,7 @@
+[Unit]
+Description=BMI30 remember access-point address conflicts and own RS485 ID
+After=bmi30-network.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -IB /usr/local/lib/bmi30-uplink/addressing.py observe

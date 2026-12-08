@@ -1,0 +1,27 @@
+[Unit]
+Description=BMI30 automatic CM5 antenna selection
+After=NetworkManager.service bluetooth.service bmi30-antenna-check.service bmi30-usb-adopt.service
+Wants=NetworkManager.service
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=root
+Group=root
+UMask=0077
+WorkingDirectory=/opt/bmi30-antenna-auto
+StateDirectory=bmi30-antenna-auto
+StateDirectoryMode=0700
+RuntimeDirectory=bmi30-antenna-auto
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/python3 -I -B /opt/bmi30-antenna-auto/daemon.py --run --config /etc/bmi30-antenna-auto/config.json
+ExecStopPost=/usr/bin/python3 -I -B /opt/bmi30-antenna-auto/daemon.py --cleanup --config /etc/bmi30-antenna-auto/config.json
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=20
+KillSignal=SIGTERM
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
