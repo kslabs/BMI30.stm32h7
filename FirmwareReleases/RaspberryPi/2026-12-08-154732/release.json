@@ -1,0 +1,26 @@
+{
+  "version": "2026-12-08-154732",
+  "created_at": "2026-12-08T15:47:32+01:00",
+  "platform": "Raspberry Pi CM5",
+  "type": "BMI30 application runtime snapshot",
+  "tag": "rollback/raspberry-2026-12-08-154732",
+  "base_bundle": "2026-12-05-073126-usb-boot-priority-0.1.0",
+  "devices_verified": [
+    "M01",
+    "S02"
+  ],
+  "live_files_compared": 509,
+  "base_checksum_entries": 222,
+  "base_checksum_list_sha256": "2b0c974795adcfa1db899ffd98bbe80b6267a943750c26812c4caad4b787d698",
+  "factory_defaults": [
+    "bmi30_config.json",
+    "bmi30_sel.json"
+  ],
+  "archive_name": "BMI30-RaspberryPi-2026-12-08-154732.tar.gz",
+  "archive_sha256": "78cef1d9950aac78071e73233fce918830efa6d30642a1ff56e3a6e21eae765f",
+  "archive_bytes": 59240156,
+  "files": 734,
+  "file_list_sha256": "9cc9c771f6fa66d773f7083540a8a46279f283b8d52b2f980a714021a233bb3d",
+  "github_files_directory": "FirmwareReleases/RaspberryPi/2026-12-08-154732/rootfs",
+  "boot_image": false
+}

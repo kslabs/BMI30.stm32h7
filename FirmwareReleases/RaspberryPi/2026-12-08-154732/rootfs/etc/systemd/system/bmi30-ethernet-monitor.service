@@ -1,0 +1,14 @@
+[Unit]
+Description=BMI30 Ethernet link monitor
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/usr/local/sbin/bmi30-ethernet-monitor.sh
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/bmi30-ethernet-monitor.sh --interface eth0 --poll-sec 5 --report-every-sec 30
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

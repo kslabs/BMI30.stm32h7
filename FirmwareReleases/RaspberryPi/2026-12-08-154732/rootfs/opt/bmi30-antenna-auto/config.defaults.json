@@ -1,0 +1,17 @@
+{
+  "failure_confirmations": 3,
+  "failure_min_seconds": 15.0,
+  "candidate_timeout_seconds": 30.0,
+  "success_confirmations": 3,
+  "success_stable_seconds": 30.0,
+  "retry_cooldown_seconds": [
+    300.0,
+    600.0,
+    1800.0
+  ],
+  "success_cooldown_seconds": 300.0,
+  "maximum_sample_gap_seconds": 10.0,
+  "initial_comparison_enabled": true,
+  "sample_interval_seconds": 2,
+  "startup_grace_seconds": 30
+}

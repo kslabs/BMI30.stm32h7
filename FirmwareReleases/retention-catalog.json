@@ -1162,6 +1162,16 @@
       "qualification": "FirmwareReleases/RaspberryPi/2026-12-08-150515/release.json"
     },
     {
+      "release": "RaspberryPi/2026-12-08-154732",
+      "date": "2026-12-08",
+      "tier": "rollback",
+      "files": 5,
+      "path": "archives/rollback-releases/RaspberryPi/2026-12-08-154732",
+      "sha256": "78cef1d9950aac78071e73233fce918830efa6d30642a1ff56e3a6e21eae765f",
+      "tag": "rollback/raspberry-2026-12-08-154732",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-08-154732/release.json"
+    },
+    {
       "release": "STM32/1.2.44",
       "date": "2026-08-29",
       "tier": "delete",
@@ -1293,7 +1303,7 @@
     }
   ],
   "counts": {
-    "rollback": 117,
+    "rollback": 118,
     "archive": 53,
     "current": 5,
     "delete": 1
