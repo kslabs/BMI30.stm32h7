@@ -1,0 +1,17 @@
+[Unit]
+Description=BMI30 local Wi-Fi link recovery
+After=NetworkManager.service bmi30-hotspot.service
+Wants=NetworkManager.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/default/bmi30-wifi-watchdog
+ExecStart=/usr/bin/python3 /usr/local/sbin/bmi30-wifi-watchdog.py
+Restart=always
+RestartSec=10
+RuntimeDirectory=bmi30-wifi
+LogsDirectory=bmi30-wifi
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=BMI30 Ethernet portal DHCP/DNS
+After=network-online.target NetworkManager.service
+Wants=network-online.target
+ConditionPathExists=/etc/dnsmasq.d/bmi30-ethernet-portal-dnsmasq.conf
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file=/etc/dnsmasq.d/bmi30-ethernet-portal-dnsmasq.conf
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=BMI30 Wi-Fi Hotspot (unique SSID)
+After=network-online.target NetworkManager.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/bmi30-hotspot.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
