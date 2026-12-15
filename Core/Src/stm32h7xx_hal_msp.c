@@ -375,12 +375,16 @@ void HAL_SPI_MspInit(SPI_HandleTypeDef* hspi)
     PB5     ------> SPI1_MOSI (AF5)
     PA15    ------> NSS (GPIO Output, программный)
     */
-    GPIO_InitStruct.Pin = GPIO_PIN_3|GPIO_PIN_4|GPIO_PIN_5;
+    GPIO_InitStruct.Pin = GPIO_PIN_3|GPIO_PIN_5;
     GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
     GPIO_InitStruct.Pull = GPIO_NOPULL;
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
     GPIO_InitStruct.Alternate = GPIO_AF5_SPI1;
     HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+    /* Define the idle MISO level on boards without U4 and while deselected. */
+    GPIO_InitStruct.Pin = MCP4261_SPI_MISO_Pin;
+    GPIO_InitStruct.Pull = GPIO_PULLUP;
+    HAL_GPIO_Init(MCP4261_SPI_MISO_GPIO_Port, &GPIO_InitStruct);
 
     /* PA15: NSS программный — HIGH по умолчанию (chip deselect) */
     HAL_GPIO_WritePin(GPIOA, GPIO_PIN_15, GPIO_PIN_SET);

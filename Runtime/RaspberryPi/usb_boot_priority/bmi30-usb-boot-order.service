@@ -1,0 +1,15 @@
+[Unit]
+Description=Verify permanent USB-first boot order on the BMI30 CM5
+After=local-fs.target systemd-modules-load.service rpi-eeprom-update.service
+Before=bmi30-factory-install.service
+RequiresMountsFor=/boot/firmware /var/backups
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -IB /usr/local/lib/bmi30-boot-order/boot_service.py --check
+RemainAfterExit=yes
+TimeoutStartSec=infinity
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

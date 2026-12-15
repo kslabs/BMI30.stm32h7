@@ -1,10 +1,10 @@
 {
   "format": "bmi30-stm32-offline-build-v1",
-  "version": "1.2.59-host-tx-lcd",
-  "git_hash": "host-tx-lcd",
+  "version": "1.2.64-discovery",
+  "git_hash": "discovery",
   "cube_h7_version": "1.12.1",
   "compiler_required_fragment": "GNU Tools for STM32 13.3.rel1.20240926-1715) 13.3.1 20240614",
-  "artifact_name": "BMI30-STM32-1.2.59-host-tx-lcd",
+  "artifact_name": "BMI30-STM32-1.2.64-discovery",
   "source_count": 66,
   "source_order": "Exact original r5 map LOAD order, retained by verified r9 compile-results",
   "sources": [
@@ -28,7 +28,7 @@
       "name": "USB_DEVICE/App/usb_vendor_app.c",
       "root": "project",
       "path": "USB_DEVICE/App/usb_vendor_app.c",
-      "sha256": "271ed0316b820ab82aa000609315584519bb3bee4cb476fb09f54c3bde4202ff",
+      "sha256": "8bd74407a4f2efd0da1eca77d19065435e3f8f3e1df88629609a42f4eb86c3df",
       "language": "c",
       "extra_flags": [
         "-Werror=implicit-function-declaration"
@@ -38,7 +38,7 @@
       "name": "USB_DEVICE/App/usbd_cdc_custom.c",
       "root": "project",
       "path": "USB_DEVICE/App/usbd_cdc_custom.c",
-      "sha256": "15c697dd306701516657ac84fb353a88e2b97e017f0aba27cad24bd31ee54dd5",
+      "sha256": "f0e1cee31796846f60fc7e733f312a7c5c3e2d83f0b2a1f6d37a34c8dc962a36",
       "language": "c",
       "extra_flags": []
     },
@@ -384,7 +384,7 @@
       "name": "Core/Src/main.c",
       "root": "project",
       "path": "Core/Src/main.c",
-      "sha256": "cfc97aa6dbcdf85349c7a223fa77654466bbd4abbb3934621ed7569e904d0ae1",
+      "sha256": "56e010a3d7a226806b1df96a77ce04d5fbe0e0a83884a350121988b8427f6c8a",
       "language": "c",
       "extra_flags": []
     },
@@ -408,7 +408,7 @@
       "name": "Core/Src/stm32h7xx_hal_msp.c",
       "root": "project",
       "path": "Core/Src/stm32h7xx_hal_msp.c",
-      "sha256": "ef80fdb853e6f42323124058d27ed7530a42fbcf3f3eae2f880e02e45933f1d9",
+      "sha256": "0433d1ff9716844ff8da30d533e3d03c98b86ab1baddb4724a3e144abfea0ac6",
       "language": "c",
       "extra_flags": []
     },
@@ -555,7 +555,7 @@
     "-DUSE_PWR_LDO_SUPPLY",
     "-DUSE_HAL_DRIVER",
     "-DSTM32H723xx",
-    "-DGIT_HASH=\"host-tx-lcd\"",
+    "-DGIT_HASH=\"discovery\"",
     "-O0",
     "-ffunction-sections",
     "-fdata-sections",
@@ -1397,17 +1397,15 @@
   },
   "frozen_build_header": {
     "path": "review/build_autogen.h",
-    "sha256": "068b2b78e61ad9d9bda57cdcecc736dce24a21d3fc55d39e75bb747e046806db"
+    "sha256": "8920438c7619640b4b80c0f2669056eae8898ae168a6daaf306abf0c3db64e45"
   },
   "project_tree_manifest": {
     "path": "review/source-tree-sha256.json",
-    "sha256": "3ad1900655293436a0d9fd637de7a1d4854cb058d682f79aef83a6771bab8040"
+    "sha256": "5633c854b77549bc66fc91b09448d55333d7ab0b981fbef79b75a0d77a8178a9"
   },
-  "expected_binary_sha256": "6188b176ddebe196bcfde8631303f33e27287c3630af249a3d666ca2f1e0d02b",
-  "expected_binary_bytes": 327960,
-  "portable_builder_execution_status": "Full66-source59 LCDboot+liveness build passed; pinned repeat follows.",
-  "original_build_evidence": "review/build-results.json; original compile-results/source order included in formal review material",
+  "expected_binary_sha256": "71c33057dab778b18e9fd9115ecd2f878fb8e3c308723aa0ecf51241a6d5aa68",
   "source_export_scope": "Complete firmware project source/config/linker closure; excludes historic HostTools/release binaries/logs/gitbundles. Required CubeH7 source and header subset exported separately.",
   "frozen_build_time_standard": "UTC",
-  "based_on": "Reviewed STM58v2 exactTXlease +LCD bootGRAM/display gate only; no role/NVM/ADC/linker edits."
+  "based_on": "1.2.63-digipot. Discover an unnumbered STM32 by UID and IPv4 in polled RS485 slots.",
+  "expected_binary_bytes": 335852
 }

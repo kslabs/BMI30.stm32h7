@@ -544,6 +544,15 @@ static volatile uint8_t rs485_identity_local_ip_set = 0u;
 static uint8_t rs485_identity_nibbles[32][21] = {{0u}};
 static volatile uint32_t rs485_identity_seen_page_mask[32] = {0u};
 static volatile uint32_t rs485_identity_last_ms[32] = {0u};
+/* Pages 21 and 22 extend the identity scan without changing its 21-page
+   RID1 cache. Only the flags page renews a hint's lifetime. */
+typedef struct {
+  uint32_t updated_ms;
+  uint8_t flags;
+  uint8_t channel;
+} rs485_network_hint_t;
+static volatile rs485_network_hint_t rs485_network_local_hint __attribute__((section(".ram_dtcm")));
+static volatile rs485_network_hint_t rs485_network_peer_hints[32] __attribute__((section(".ram_dtcm")));
 static uint8_t rs485_identity_local_catalog_id = 0u;
 static volatile uint8_t rs485_identity_local_catalog_valid = 0u;
 static volatile uint8_t rs485_identity_scan_active = 0u;
@@ -685,6 +694,10 @@ static volatile uint8_t rs485_status_master_no_reply_slot = 0u;
                                        RS485_IDENT_IP_NIBBLES)
 #define RS485_IDENT_SHORT_PAGE_MASK   ((1u << RS485_IDENT_SHORT_NIBBLES) - 1u)
 #define RS485_IDENT_ALL_PAGES_MASK    ((1u << RS485_IDENT_PAGE_COUNT) - 1u)
+#define RS485_NETWORK_HINT_PAGE       RS485_IDENT_PAGE_COUNT
+#define RS485_NETWORK_CHANNEL_PAGE    (RS485_NETWORK_HINT_PAGE + 1u)
+#define RS485_IDENT_WIRE_PAGES        (RS485_NETWORK_CHANNEL_PAGE + 1u)
+#define RS485_NETWORK_HINT_TTL_MS     60000u
 #define RS485_IDENT_TABLE_COUNT       32u
 #define RS485_IDENT_RECENT_MS         30000u
 #define RS485_IDENT_EXPIRE_CHECK_MS   1000u
@@ -1971,12 +1984,14 @@ static void uart1_raw_print_optic_state(void)
   uart1_raw_write_u32_dec((uint32_t)ws2812_spi_get_active_pattern());
   uart1_raw_write_str(" led_startup=");
   uart1_raw_write_u32_dec((uint32_t)dynamic_led_is_startup_demo_active());
-  uart1_raw_write_str(" relay=");
-  uart1_raw_write_u32_dec((RELAY_GPIO_Port->ODR & RELAY_Pin) != 0u ? 1u : 0u);
-  uart1_raw_write_str(" pc1=");
-  uart1_raw_write_u32_dec((RELAY_GPIO_Port->IDR & RELAY_Pin) != 0u ? 1u : 0u);
   relay_snapshot_t relay_diag;
   relay_get_snapshot(&relay_diag);
+  uart1_raw_write_str(" board_rev=");
+  uart1_raw_write_u32_dec((uint32_t)bmi30_board_revision());
+  uart1_raw_write_str(" relay=");
+  uart1_raw_write_u32_dec(relay_diag.active);
+  uart1_raw_write_str(" relay_pin=");
+  uart1_raw_write_u32_dec(relay_diag.pin);
   uart1_raw_write_str(" relay_enabled=");
   uart1_raw_write_u32_dec(relay_diag.enabled);
   uart1_raw_write_str(" relay_mode=");
@@ -3369,6 +3384,7 @@ static void rs485_identity_clear_row(uint8_t node_id)
   memset(rs485_identity_nibbles[index], 0, RS485_IDENT_PAGE_COUNT);
   rs485_identity_seen_page_mask[index] = 0u;
   rs485_identity_last_ms[index] = 0u;
+  rs485_network_peer_hints[index].flags = 0u;
 }
 
 static uint8_t rs485_identity_short_rows_equal(uint8_t lhs_id,
@@ -3445,6 +3461,15 @@ static void rs485_identity_expire_rows(uint32_t now_ms)
   }
   last_check_ms = now_ms;
 
+  /* Retire expired hints even if USB stops polling for a whole tick wrap.
+     Take the clock inside the lock: an IRQ can publish a newer timestamp. */
+  uint32_t saved_mask = __get_PRIMASK();
+  __disable_irq();
+  if ((HAL_GetTick() - rs485_network_local_hint.updated_ms) >= RS485_NETWORK_HINT_TTL_MS) {
+    rs485_network_local_hint.flags = 0u;
+  }
+  __set_PRIMASK(saved_mask);
+
   for (uint8_t node_id = 0u; node_id < RS485_IDENT_TABLE_COUNT; node_id++) {
     uint32_t primask;
     uint32_t row_last_ms;
@@ -3458,6 +3483,9 @@ static void rs485_identity_expire_rows(uint32_t now_ms)
 
     primask = __get_PRIMASK();
     __disable_irq();
+    if ((HAL_GetTick() - rs485_network_peer_hints[node_id].updated_ms) >= RS485_NETWORK_HINT_TTL_MS) {
+      rs485_network_peer_hints[node_id].flags = 0u;
+    }
     row_last_ms = rs485_identity_last_ms[node_id];
     if ((row_last_ms != 0u) &&
         ((int32_t)(now_ms - row_last_ms) > (int32_t)RS485_IDENT_RECENT_MS)) {
@@ -3474,8 +3502,74 @@ static void rs485_identity_expire_rows(uint32_t now_ms)
   }
 }
 
+uint8_t rs485_network_set_hint(uint16_t value)
+{
+  uint8_t flags = (uint8_t)value;
+  uint8_t channel = (uint8_t)(value >> 8);
+  if ((flags != 0u && flags != 1u && flags != 3u) || channel > 13u || (!flags && channel)) {
+    return 0u;
+  }
+  uint32_t mask = __get_PRIMASK();
+  __disable_irq();
+  rs485_network_local_hint.updated_ms = HAL_GetTick();
+  rs485_network_local_hint.flags = flags;
+  rs485_network_local_hint.channel = channel;
+  __set_PRIMASK(mask);
+  return 1u;
+}
+
+uint8_t rs485_network_get_hint(uint16_t node, uint8_t *out)
+{
+  extern volatile uint8_t vnd_sync_mode_public;
+  if (!out || (node >= RS485_IDENT_TABLE_COUNT && node != 0xffu)) {
+    return 0u;
+  }
+  uint32_t mask = __get_PRIMASK();
+  __disable_irq();
+  uint32_t now = HAL_GetTick();
+  uint8_t local_id = rs485_local_node_id_assigned ? rs485_local_node_id : 0xffu;
+  uint8_t id = node == 0xffu ? local_id : (uint8_t)node;
+  rs485_network_hint_t hint = {0};
+  if (node == 0xffu) {
+    hint = rs485_network_local_hint;
+  } else if (id != local_id && vnd_sync_mode_public != VND_SYNC_MODE_OFF &&
+             (rs485_node_conflict_mask & (1u << id)) == 0u) {
+    uint32_t peer_ms = rs485_status_peer_last_ms[id];
+    uint32_t master_ms = rs485_status_master_last_ms;
+    if ((peer_ms && (now - peer_ms) <= RS485_STATUS_PEER_HOLD_MS) ||
+        (vnd_sync_mode_public == VND_SYNC_MODE_SLAVE && id == rs485_status_master_node_id &&
+         master_ms && (now - master_ms) <= RS485_STATUS_PEER_HOLD_MS)) {
+      hint = rs485_network_peer_hints[id];
+    }
+  }
+  __set_PRIMASK(mask);
+  uint32_t age = now - hint.updated_ms;
+  uint8_t available = id != 0xffu && hint.flags != 0u && age < RS485_NETWORK_HINT_TTL_MS;
+  if (!available) {
+    age = UINT32_MAX;
+  }
+  memcpy(out, "NWH1", 4u);
+  out[4] = 1u;
+  out[5] = id;
+  out[6] = available ? hint.flags : 0u;
+  out[7] = available ? hint.channel : 0u;
+  memcpy(out + 8, &age, sizeof(age)); /* STM32H7 USB ABI is little-endian. */
+  return 1u;
+}
+
 static uint8_t rs485_identity_get_local_nibble(uint8_t page)
 {
+  if (page == RS485_NETWORK_HINT_PAGE || page == RS485_NETWORK_CHANNEL_PAGE) {
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    rs485_network_hint_t hint = rs485_network_local_hint;
+    uint32_t age = HAL_GetTick() - hint.updated_ms;
+    __set_PRIMASK(mask);
+    if (!hint.flags || age >= RS485_NETWORK_HINT_TTL_MS) {
+      return 0u;
+    }
+    return page == RS485_NETWORK_HINT_PAGE ? hint.flags : hint.channel;
+  }
   if (page < RS485_IDENT_SHORT_NIBBLES) {
     uint8_t shift = (uint8_t)((RS485_IDENT_SHORT_NIBBLES - 1u - page) * 4u);
     return (uint8_t)((rs485_local_short_id36 >> shift) & 0x0Fu);
@@ -3508,8 +3602,20 @@ static void rs485_identity_store_nibble(uint8_t node_id,
 {
   uint8_t index = 0u;
 
-  if ((node_id >= RS485_IDENT_TABLE_COUNT) ||
-      (page >= RS485_IDENT_PAGE_COUNT)) {
+  if (node_id >= RS485_IDENT_TABLE_COUNT || page >= RS485_IDENT_WIRE_PAGES) {
+    return;
+  }
+  if (page == RS485_NETWORK_HINT_PAGE || page == RS485_NETWORK_CHANNEL_PAGE) {
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    if (page == RS485_NETWORK_HINT_PAGE) {
+      rs485_network_peer_hints[node_id].updated_ms = now_ms;
+      rs485_network_peer_hints[node_id].flags = (nibble == 1u || nibble == 3u) ? nibble : 0u;
+      rs485_network_peer_hints[node_id].channel = 0u;
+    } else {
+      rs485_network_peer_hints[node_id].channel = nibble <= 13u ? nibble : 0u;
+    }
+    __set_PRIMASK(mask);
     return;
   }
 
@@ -4036,6 +4142,7 @@ static void rs485_status_clear_peer_table(void)
     rs485_status_peer_last_ms[index] = 0u;
     rs485_status_peer_candidate_count[index] = 0u;
     rs485_status_peer_candidate_last_ms[index] = 0u;
+    rs485_network_peer_hints[index].flags = 0u;
   }
 }
 
@@ -4182,7 +4289,7 @@ static void rs485_identity_note_master_request(uint8_t first, uint8_t second)
   uint8_t page = (uint8_t)(second & RS485_STATUS_ID_MASK);
 
   if (((second & RS485_STATUS_IDENT_REQ_MASK) == RS485_STATUS_IDENT_REQ_VALUE) &&
-      (page < RS485_IDENT_PAGE_COUNT)) {
+      (page < RS485_IDENT_WIRE_PAGES)) {
     rs485_identity_current_req_active = 1u;
     rs485_identity_current_req_page = page;
     rs485_identity_current_req_selector = selector;
@@ -4205,7 +4312,7 @@ static void rs485_identity_note_master_self_word(uint8_t first, uint8_t second)
   if ((second & RS485_STATUS_MASTER_SELF_PAGE_MASK) ==
       RS485_STATUS_MASTER_SELF_PAGE_VALUE) {
     uint8_t page = (uint8_t)(second & RS485_STATUS_ID_MASK);
-    rs485_identity_master_self_page = (page < RS485_IDENT_PAGE_COUNT) ? page : 0xFFu;
+    rs485_identity_master_self_page = (page < RS485_IDENT_WIRE_PAGES) ? page : 0xFFu;
     rs485_identity_master_self_node_id = master_id;
     rs485_identity_master_self_node_valid = 1u;
     return;
@@ -4213,11 +4320,11 @@ static void rs485_identity_note_master_self_word(uint8_t first, uint8_t second)
 
   if (((second & RS485_STATUS_MASTER_SELF_DATA_MASK) ==
        RS485_STATUS_MASTER_SELF_DATA_VALUE) &&
-      (rs485_identity_master_self_page < RS485_IDENT_PAGE_COUNT)) {
+      (rs485_identity_master_self_page < RS485_IDENT_WIRE_PAGES)) {
     uint8_t target_id = rs485_identity_master_self_node_id;
 
     if ((rs485_identity_master_self_node_valid != 0u) &&
-        (target_id <= RS485_DISCOVERY_MAX_ID)) {
+        (target_id == master_id)) {
       rs485_identity_store_nibble(target_id,
                                   rs485_identity_master_self_page,
                                   (uint8_t)(second & 0x0Fu),
@@ -4235,7 +4342,7 @@ static void rs485_identity_note_response(uint8_t node_id, uint8_t second)
   uint32_t now_ms = HAL_GetTick();
 
   if ((rs485_identity_current_req_active == 0u) ||
-      (rs485_identity_current_req_page >= RS485_IDENT_PAGE_COUNT) ||
+      (rs485_identity_current_req_page >= RS485_IDENT_WIRE_PAGES) ||
       (node_id != rs485_identity_current_req_selector) ||
       ((second & RS485_STATUS_IDENT_RESP_MASK) != RS485_STATUS_IDENT_RESP_VALUE)) {
     return;
@@ -4259,7 +4366,7 @@ static void rs485_identity_master_on_selector_wrap(void)
     return;
   }
 
-  if ((uint8_t)(rs485_identity_scan_page + 1u) >= RS485_IDENT_PAGE_COUNT) {
+  if ((uint8_t)(rs485_identity_scan_page + 1u) >= RS485_IDENT_WIRE_PAGES) {
     rs485_identity_scan_active = 0u;
     rs485_identity_self_tx_state = RS485_IDENT_SELF_STATE_NONE;
     rs485_identity_current_req_active = 0u;
@@ -4347,7 +4454,7 @@ static uint8_t rs485_status_build_local_second_byte(uint8_t selector)
                        (rs485_status_assign_to_id & RS485_STATUS_ID_MASK));
     }
     if ((rs485_identity_scan_active != 0u) &&
-        (rs485_identity_scan_page < RS485_IDENT_PAGE_COUNT) &&
+        (rs485_identity_scan_page < RS485_IDENT_WIRE_PAGES) &&
         (selector <= RS485_DISCOVERY_MAX_ID)) {
       rs485_identity_current_req_active = 1u;
       rs485_identity_current_req_page = rs485_identity_scan_page;
@@ -4364,7 +4471,7 @@ static uint8_t rs485_status_build_local_second_byte(uint8_t selector)
   (void)selector;
 
   if ((rs485_identity_current_req_active != 0u) &&
-      (rs485_identity_current_req_page < RS485_IDENT_PAGE_COUNT)) {
+      (rs485_identity_current_req_page < RS485_IDENT_WIRE_PAGES)) {
     return (uint8_t)(RS485_STATUS_IDENT_RESP_VALUE |
                      rs485_identity_get_local_nibble(rs485_identity_current_req_page));
   }
@@ -4406,6 +4513,10 @@ static void rs485_status_note_master_word(uint8_t first, uint8_t second)
   }
   if (rs485_status_confirm_master_candidate(master_id, now_ms) == 0u) {
     return;
+  }
+  if (master_id != rs485_status_master_node_id || !rs485_status_master_last_ms ||
+      now_ms - rs485_status_master_last_ms > RS485_STATUS_PEER_HOLD_MS) {
+    rs485_network_peer_hints[master_id].flags = 0u;
   }
 
   public_byte = (uint8_t)((first & (uint8_t)~RS485_STATUS_ID_MASK) |
@@ -5241,6 +5352,112 @@ static void rs485_status_finalize_window(void)
   rs485_status_reset_slot_state();
 }
 
+/* Pages 23..31 of the master's self-identity word are reserved in RID1.
+   Existing nodes leave their regular reply slots closed on these words.
+   Each reply uses the ordinary two-byte timing, never a free-running frame.
+   0xF7 starts a record; the next 8 opcodes carry modulo-8 sequence numbers.
+   A lost byte/slot or a mixed record cannot publish a partial UID or IP. */
+#define UNNUMBERED_START 0xF7u
+#define UNNUMBERED_BYTES 18u /* UID96, IPv4, CRC16-CCITT (big endian) */
+#define UNNUMBERED_LIVE_MS 8500u
+static struct {
+  uint8_t tx[UNNUMBERED_BYTES], rx[UNNUMBERED_BYTES], live[16];
+  uint32_t seen_ms, round, due;
+  uint8_t have_record, tx_index, rx_index, master_index;
+} unnumbered __attribute__((section(".ram_dtcm")));
+
+static uint16_t unnumbered_crc(const uint8_t *record)
+{
+  uint16_t crc = 0xffffu;
+  for (unsigned i = 0; i < 16; ++i) {
+    crc ^= (uint16_t)record[i] << 8;
+    for (unsigned bit = 0; bit < 8; ++bit) {
+      crc = (uint16_t)((crc << 1) ^ ((crc & 0x8000u) ? 0x1021u : 0u));
+    }
+  }
+  return crc;
+}
+
+static uint8_t unnumbered_opcode(unsigned index)
+{
+  return index == 0 ? UNNUMBERED_START : (uint8_t)(0xf8u + ((index - 1u) & 7u));
+}
+
+static uint8_t unnumbered_master_request(uint32_t now)
+{
+  if ((int32_t)(now - unnumbered.due) < 0) return 0;
+  uint8_t word = unnumbered_opcode(unnumbered.master_index++);
+  if (unnumbered.master_index == UNNUMBERED_BYTES) unnumbered.master_index = 0;
+  unnumbered.due = now + (unnumbered.master_index ? 30u : 550u);
+  return word;
+}
+
+static void unnumbered_open_slot(uint8_t opcode)
+{
+  if (opcode == UNNUMBERED_START) {
+    unnumbered.rx_index = 0;
+    unnumbered.tx_index = UNNUMBERED_BYTES;
+    if (!rs485_local_node_id_assigned && vnd_sync_mode_public == VND_SYNC_MODE_SLAVE) {
+      /* Spread candidates over four sweeps. Change the mapping each epoch
+         so two UIDs sharing a slot can be separated on a later pass. */
+      uint32_t round = unnumbered.round++;
+      uint32_t hash = (uint32_t)rs485_local_short_id36 ^ (round >> 2);
+      hash ^= rs485_local_uid_words[2] ^ (hash >> 16);
+      hash *= 0x7feb352du;
+      hash ^= hash >> 15;
+      hash *= 0x846ca68bu;
+      if (((hash ^ (hash >> 16) ^ round) & 3u) == 0u) {
+        memcpy(unnumbered.tx, rs485_local_uid_bytes, 12);
+        memcpy(unnumbered.tx + 12, rs485_identity_local_ip4, 4);
+        uint16_t crc = unnumbered_crc(unnumbered.tx);
+        unnumbered.tx[16] = (uint8_t)(crc >> 8);
+        unnumbered.tx[17] = (uint8_t)crc;
+        unnumbered.tx_index = 0;
+      }
+    }
+  }
+  if (unnumbered.rx_index < UNNUMBERED_BYTES &&
+      opcode != unnumbered_opcode(unnumbered.rx_index)) unnumbered.rx_index = UNNUMBERED_BYTES;
+  if (unnumbered.tx_index == UNNUMBERED_BYTES || rs485_local_node_id_assigned) return;
+  if (opcode != unnumbered_opcode(unnumbered.tx_index)) {
+    unnumbered.tx_index = UNNUMBERED_BYTES;
+    return;
+  }
+  uint8_t value = unnumbered.tx[unnumbered.tx_index++];
+  rs485_status_wait_bit_times(RS485_STATUS_REGULAR_DELAY_BITS);
+  if (!rs485_tx_busy) {
+    rs485_sync_start_tx_status_word(0x70u | (value >> 4), 0x70u | (value & 15u));
+  }
+}
+
+static void unnumbered_receive(uint8_t first, uint8_t second)
+{
+  if (unnumbered.rx_index >= UNNUMBERED_BYTES) return;
+  unnumbered.rx[unnumbered.rx_index++] = (uint8_t)((first << 4) | (second & 15u));
+  if (unnumbered.rx_index == UNNUMBERED_BYTES &&
+      unnumbered_crc(unnumbered.rx) == ((uint16_t)unnumbered.rx[16] << 8 | unnumbered.rx[17])) {
+    memcpy(unnumbered.live, unnumbered.rx, sizeof(unnumbered.live));
+    unnumbered.seen_ms = HAL_GetTick();
+    unnumbered.have_record = 1u;
+  }
+}
+
+void rs485_get_unnumbered(uint8_t *out)
+{
+  uint32_t primask = __get_PRIMASK();
+  __disable_irq();
+  uint32_t age = HAL_GetTick() - unnumbered.seen_ms;
+  memset(out, 0, 24);
+  memcpy(out, "UND1", 4);
+  if (unnumbered.have_record && age < UNNUMBERED_LIVE_MS &&
+      rs485_wire_mode == RS485_WIRE_MODE_FULL && vnd_sync_mode_public != VND_SYNC_MODE_OFF) {
+    memcpy(out + 4, unnumbered.live, 16);
+    uint32_t remaining = UNNUMBERED_LIVE_MS - age;
+    memcpy(out + 20, &remaining, 4);
+  }
+  __set_PRIMASK(primask);
+}
+
 static void rs485_status_begin_window(void)
 {
   extern volatile uint8_t vnd_sync_mode_public;
@@ -5271,6 +5488,10 @@ static void rs485_status_begin_window(void)
   if ((vnd_sync_mode_public == VND_SYNC_MODE_SLAVE) &&
       (RS485_STATUS_SLAVE_REPLY_ENABLE != 0u) &&
       (rs485_wire_mode != RS485_WIRE_MODE_SYNC_ONLY)) {
+    if (rs485_status_master_second >= UNNUMBERED_START) {
+      unnumbered_open_slot(rs485_status_master_second);
+      if (!rs485_local_node_id_assigned) return;
+    }
     if ((rs485_local_node_id_assigned != 0u) &&
         (rs485_status_master_no_reply_slot == 0u) &&
         ((rs485_status_master_selector == rs485_local_node_id) ||
@@ -5447,6 +5668,11 @@ static uint8_t rs485_status_on_received(uint8_t first, uint8_t second)
 
   if ((rs485_status_window_active == 0u) ||
       (node_id > RS485_DISCOVERY_MAX_ID)) {
+    return 0u;
+  }
+  if (rs485_status_master_second >= UNNUMBERED_START &&
+      (first & 0xf0u) == 0x70u && (second & 0xf0u) == 0x70u) {
+    unnumbered_receive(first, second);
     return 0u;
   }
   if (is_sensor_event != 0u) {
@@ -8584,11 +8810,224 @@ static void tim2_led_breathe_service(uint32_t now_ms)
   __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_1, __HAL_TIM_GET_AUTORELOAD(&htim2));
 }
 
-/* USB IRQ commands and the main loop share this state. Keep PC1 writes
+/* USB IRQ commands and the main loop share this state. Keep relay writes
    atomic so expiry cannot overwrite a concurrent disable/test command. */
 static volatile uint8_t relay_enabled = 0u;
 static volatile uint8_t relay_mode = 0u;
 static volatile uint32_t relay_until_ms = 0u;
+static bmi30_board_revision_t board_revision = BMI30_BOARD_UNKNOWN;
+static GPIO_TypeDef *relay_port;
+static uint16_t relay_pin;
+static volatile uint32_t mono_led_last_on_ms __attribute__((section(".ram_dtcm")));
+#define MONO_LED_LEASE_MS 3000u
+
+bmi30_board_revision_t bmi30_board_revision(void)
+{
+  return board_revision;
+}
+
+static uint8_t mcp4261_transfer(uint8_t command, uint8_t data, uint16_t *response)
+{
+  uint8_t tx[2] = {command, data};
+  uint8_t rx[2];
+  HAL_GPIO_WritePin(MCP4261_SPI_NSS_GPIO_Port, MCP4261_SPI_NSS_Pin, GPIO_PIN_RESET);
+  HAL_StatusTypeDef status = HAL_SPI_TransmitReceive(&hspi1, tx, rx, 2u, 4u);
+  HAL_GPIO_WritePin(MCP4261_SPI_NSS_GPIO_Port, MCP4261_SPI_NSS_Pin, GPIO_PIN_SET);
+  if (status != HAL_OK) return 0u;
+  *response = ((uint16_t)rx[0] << 8) | rx[1];
+  return 1u;
+}
+
+static uint8_t mcp4261_read_frame(uint8_t command, uint16_t *response)
+{
+  return mcp4261_transfer(command, 0xFFu, response);
+}
+
+/* Read only volatile W0/W1, TCON and STATUS. D8 is in the first byte
+   alongside the active-low command error flag. No write opcodes are sent. */
+static uint8_t mcp4261_read_signature(uint16_t values[4], uint8_t *all_high)
+{
+  static const uint8_t commands[] = {0x0Cu, 0x1Cu, 0x4Cu, 0x5Cu};
+  for (unsigned i = 0; i < sizeof(commands); ++i) {
+    uint16_t frame;
+    if (!mcp4261_read_frame(commands[i], &frame)) {
+      *all_high = 0u;
+      return 0u;
+    }
+    if (frame != 0xFFFFu) *all_high = 0u;
+    if (!(frame & 0x0200u)) return 0u;
+    values[i] = frame & 0x01FFu;
+  }
+  return values[0] <= 256u && values[1] <= 256u &&
+      (values[2] & 0x100u) && (values[3] & 0x1E0u) == 0x1E0u;
+}
+
+enum { POT_IDLE, POT_BUSY, POT_OK, POT_IO_ERROR, POT_VERIFY_ERROR };
+#define POT_READ_BOTH 0x8000u
+static volatile uint8_t pot_status;
+static volatile struct {
+  uint16_t token, command, w0, w1;
+} pot __attribute__((section(".ram_dtcm")));
+
+uint8_t bmi30_digipot_submit(uint16_t command, uint16_t token)
+{
+  /* Bit 9 addresses W0/W1. D8 permits the full-scale code 256. */
+  if (board_revision != BMI30_BOARD_V11 || token == 0u ||
+      (command != POT_READ_BOTH && ((command & 0xFC00u) || (command & 0x01FFu) > 256u))) {
+    return 0u;
+  }
+  if (pot_status == POT_BUSY) {
+    return token == pot.token && command == pot.command;
+  }
+  pot.token = token;
+  pot.command = command;
+  pot_status = POT_BUSY;
+  return 1u;
+}
+
+void bmi30_digipot_status(uint8_t dst[BMI30_DIGIPOT_STATUS_SIZE])
+{
+  /* Called from SETUP. The main loop publishes a complete result atomically. */
+  uint16_t w0 = pot_status == POT_OK ? pot.w0 : 0xFFFFu;
+  uint16_t w1 = pot_status == POT_OK ? pot.w1 : 0xFFFFu;
+  uint16_t token = pot_status == POT_IDLE ? 0u : pot.token;
+  memcpy(dst, "POT1", 4u);
+  dst[4] = 1u; dst[5] = pot_status;
+  dst[6] = (uint8_t)token; dst[7] = (uint8_t)(token >> 8);
+  dst[8] = (uint8_t)w0; dst[9] = (uint8_t)(w0 >> 8);
+  dst[10] = (uint8_t)w1; dst[11] = (uint8_t)(w1 >> 8);
+}
+
+static void bmi30_digipot_service(void)
+{
+  if (pot_status != POT_BUSY) return;
+  uint16_t command = pot.command;
+  uint16_t values[4] = {0};
+  uint8_t all_high = 1u;
+  uint8_t result = POT_IO_ERROR;
+  if (mcp4261_read_signature(values, &all_high)) {
+    result = POT_OK;
+    if (command != POT_READ_BOTH) {
+      uint8_t wiper = (uint8_t)(command >> 9);
+      uint16_t code = command & 0x01FFu;
+      uint16_t other = values[wiper ^ 1u];
+      if (values[wiper] != code) {
+        /* Table 7-2: address 0/1, WRITE = 00, D8 in command bit 0. */
+        uint8_t opcode = (uint8_t)((wiper << 4) | (code >> 8));
+        uint16_t response;
+        if (!mcp4261_transfer(opcode, (uint8_t)code, &response) || !(response & 0x0200u) ||
+            !mcp4261_read_signature(values, &all_high)) {
+          result = POT_IO_ERROR;
+        } else if (values[wiper] != code || values[wiper ^ 1u] != other) {
+          result = POT_VERIFY_ERROR;
+        }
+      }
+    }
+  }
+  uint32_t primask = __get_PRIMASK();
+  __disable_irq();
+  pot.w0 = values[0];
+  pot.w1 = values[1];
+  pot_status = result;
+  __set_PRIMASK(primask);
+}
+
+static uint8_t miso_follows_pulldown(void)
+{
+  uint16_t frame;
+  MODIFY_REG(GPIOB->PUPDR, GPIO_PUPDR_PUPD4, GPIO_PULLDOWN << GPIO_PUPDR_PUPD4_Pos);
+  HAL_Delay(1);
+  uint8_t floating = mcp4261_read_frame(0x0Cu, &frame) && frame == 0u;
+  MODIFY_REG(GPIOB->PUPDR, GPIO_PUPDR_PUPD4, GPIO_PULLUP << GPIO_PUPDR_PUPD4_Pos);
+  return floating;
+}
+
+/* PC0/PC2 have only test pads on legacy; v1.1 adds 10 nF and a divider on
+   each. With opposite weak pulls an unloaded pad follows both edges within
+   10 us. Check both pins together, including the settled starting level. */
+static uint8_t monitor_pads_follow_pull(uint32_t initial, uint32_t next)
+{
+  const uint32_t mask = GPIO_PUPDR_PUPD0 | GPIO_PUPDR_PUPD2;
+  const uint32_t pins = GPIO_PIN_0 | GPIO_PIN_2;
+  const uint32_t cycles_per_us = SystemCoreClock / 1000000u;
+  MODIFY_REG(GPIOC->PUPDR, mask, initial | (initial << GPIO_PUPDR_PUPD2_Pos));
+  HAL_Delay(3);
+  if ((GPIOC->IDR & pins) != (initial == GPIO_PULLUP ? pins : 0u)) return 0u;
+  uint32_t primask = __get_PRIMASK();
+  __disable_irq();
+  uint32_t start = DWT->CYCCNT;
+  MODIFY_REG(GPIOC->PUPDR, mask, next | (next << GPIO_PUPDR_PUPD2_Pos));
+  __DSB();
+  uint32_t timeout = 12u * cycles_per_us;
+  while ((uint32_t)(DWT->CYCCNT - start) < 10u * cycles_per_us && timeout != 0u) --timeout;
+  uint32_t levels = GPIOC->IDR & pins;
+  uint32_t elapsed = DWT->CYCCNT - start;
+  __set_PRIMASK(primask);
+  return timeout != 0u && elapsed <= 12u * cycles_per_us &&
+      levels == (next == GPIO_PULLUP ? pins : 0u);
+}
+
+static uint8_t legacy_pads_identified(void)
+{
+  /* A disconnected PC2_C package pad must never pass this identification. */
+  if ((SYSCFG->PMCR & SYSCFG_PMCR_PC2SO) || SystemCoreClock < 1000000u) return 0u;
+  const uint32_t mask = GPIO_MODER_MODE0 | GPIO_MODER_MODE2;
+  uint32_t mode = GPIOC->MODER & mask;
+  uint32_t pulls = GPIOC->PUPDR & mask;
+  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+  DWT->LAR = 0xC5ACCE55u;
+  DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+  CLEAR_BIT(GPIOC->MODER, mask); /* input; neither pad is ever driven */
+  uint8_t fast = monitor_pads_follow_pull(GPIO_PULLDOWN, GPIO_PULLUP) &&
+                 monitor_pads_follow_pull(GPIO_PULLUP, GPIO_PULLDOWN);
+  MODIFY_REG(GPIOC->MODER, mask, mode);
+  MODIFY_REG(GPIOC->PUPDR, mask, pulls);
+  return fast;
+}
+
+/* Called once before USB, transmitter and ADC streaming start. A quiet SPI
+   bus alone cannot distinguish a legacy board from a broken v1.1 board. */
+static void board_detect_and_init_outputs(void)
+{
+  uint16_t previous[4], current[4];
+  uint8_t previous_valid = 0u;
+  uint8_t all_high = 1u;
+  for (unsigned attempt = 0; attempt < 3u; ++attempt) {
+    uint8_t valid = mcp4261_read_signature(current, &all_high);
+    if (valid && previous_valid && memcmp(previous, current, sizeof(previous)) == 0) {
+      board_revision = BMI30_BOARD_V11;
+      relay_port = GPIOE;
+      relay_pin = GPIO_PIN_0;
+      break;
+    }
+    if (valid) memcpy(previous, current, sizeof(previous));
+    previous_valid = valid;
+    HAL_Delay(1);
+  }
+  if (all_high && miso_follows_pulldown() && legacy_pads_identified()) {
+    board_revision = BMI30_BOARD_LEGACY;
+    relay_port = GPIOC;
+    relay_pin = GPIO_PIN_1;
+  }
+  if (board_revision == BMI30_BOARD_V11) {
+    GPIO_InitTypeDef gpio = {0};
+    HAL_GPIO_WritePin(MONO_LED_GPIO_Port, MONO_LED_Pin, GPIO_PIN_RESET);
+    gpio.Pin = MONO_LED_Pin;
+    gpio.Mode = GPIO_MODE_OUTPUT_PP;
+    gpio.Pull = GPIO_PULLDOWN;
+    gpio.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(MONO_LED_GPIO_Port, &gpio);
+  }
+  if (relay_port != NULL) {
+    GPIO_InitTypeDef gpio = {0};
+    HAL_GPIO_WritePin(relay_port, relay_pin, GPIO_PIN_RESET);
+    gpio.Pin = relay_pin;
+    gpio.Mode = GPIO_MODE_OUTPUT_PP;
+    gpio.Pull = GPIO_PULLDOWN;
+    gpio.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(relay_port, &gpio);
+  }
+}
 
 static void relay_update_locked(uint32_t now_ms)
 {
@@ -8597,8 +9036,10 @@ static void relay_update_locked(uint32_t now_ms)
     relay_mode = 0u;
     relay_until_ms = 0u;
   }
-  HAL_GPIO_WritePin(RELAY_GPIO_Port, RELAY_Pin,
-      (relay_mode != 0u) ? GPIO_PIN_SET : GPIO_PIN_RESET);
+  if (relay_port != NULL) {
+    HAL_GPIO_WritePin(relay_port, relay_pin,
+        (relay_mode != 0u) ? GPIO_PIN_SET : GPIO_PIN_RESET);
+  }
 }
 
 void relay_set_enabled(uint8_t enabled)
@@ -8606,7 +9047,7 @@ void relay_set_enabled(uint8_t enabled)
   if (enabled > 1u) return;
   uint32_t primask = __get_PRIMASK();
   __disable_irq();
-  relay_enabled = enabled;
+  relay_enabled = (relay_port != NULL) ? enabled : 0u;
   relay_update_locked(HAL_GetTick());
   __set_PRIMASK(primask);
 }
@@ -8649,18 +9090,40 @@ void relay_get_snapshot(relay_snapshot_t *out)
   relay_update_locked(now_ms);
   out->enabled = relay_enabled;
   out->mode = relay_mode;
-  out->active = (RELAY_GPIO_Port->ODR & RELAY_Pin) != 0u ? 1u : 0u;
-  out->pin = (RELAY_GPIO_Port->IDR & RELAY_Pin) != 0u ? 1u : 0u;
+  out->active = relay_port != NULL && (relay_port->ODR & relay_pin) != 0u;
+  out->pin = relay_port != NULL && (relay_port->IDR & relay_pin) != 0u;
   out->remaining_ms = (relay_mode == 2u) ? 0xFFFFFFFFu :
       ((relay_mode == 1u) ? relay_until_ms - now_ms : 0u);
   __set_PRIMASK(primask);
 }
 
-static void relay_service(void)
+/* The USB owner renews ON while the sound or manual strip test is active. */
+void mono_led_set(uint8_t on)
+{
+  if (board_revision != BMI30_BOARD_V11) return;
+  uint32_t primask = __get_PRIMASK();
+  __disable_irq();
+  if (on) mono_led_last_on_ms = HAL_GetTick();
+  HAL_GPIO_WritePin(MONO_LED_GPIO_Port, MONO_LED_Pin, on ? GPIO_PIN_SET : GPIO_PIN_RESET);
+  __set_PRIMASK(primask);
+}
+
+uint8_t mono_led_level(void)
+{
+  return board_revision == BMI30_BOARD_V11 &&
+         HAL_GPIO_ReadPin(MONO_LED_GPIO_Port, MONO_LED_Pin) == GPIO_PIN_SET;
+}
+
+static void board_outputs_service(void)
 {
   uint32_t primask = __get_PRIMASK();
   __disable_irq();
-  relay_update_locked(HAL_GetTick());
+  uint32_t now_ms = HAL_GetTick();
+  relay_update_locked(now_ms);
+  if (board_revision == BMI30_BOARD_V11 && (MONO_LED_GPIO_Port->ODR & MONO_LED_Pin) &&
+      (uint32_t)(now_ms - mono_led_last_on_ms) >= MONO_LED_LEASE_MS) {
+    HAL_GPIO_WritePin(MONO_LED_GPIO_Port, MONO_LED_Pin, GPIO_PIN_RESET);
+  }
   __set_PRIMASK(primask);
 }
 
@@ -9010,8 +9473,14 @@ void __attribute__((optimize("O2"))) rs485_sync_on_buffer_complete(uint8_t parit
                                 (sensor_active & 0x01u));
       status_no_response = 1u;
       rs485_sensor_event_commit_tx();
+    } else if (rs485_wire_mode == RS485_WIRE_MODE_FULL &&
+               rs485_identity_self_tx_state != RS485_IDENT_SELF_STATE_DATA &&
+               (status_second = unnumbered_master_request(HAL_GetTick())) != 0u) {
+      status_first = rs485_status_build_public_local_byte();
+      status_no_response = 1u;
+      unnumbered_open_slot(status_second);
     } else if ((rs485_identity_scan_active != 0u) &&
-        (rs485_identity_scan_page < RS485_IDENT_PAGE_COUNT) &&
+        (rs485_identity_scan_page < RS485_IDENT_WIRE_PAGES) &&
         (rs485_identity_self_tx_state != RS485_IDENT_SELF_STATE_NONE)) {
       status_first = rs485_status_build_master_identity_first_byte();
       status_no_response = 1u;
@@ -9100,6 +9569,11 @@ uint32_t tim2_apply_profile_window(void){
   */
 int main(void)
 {
+  /* The DTCM scratch section is NOLOAD, including after a warm reset. */
+  rs485_network_local_hint = (rs485_network_hint_t){0};
+  for (uint8_t id = 0u; id < RS485_IDENT_TABLE_COUNT; ++id) {
+    rs485_network_peer_hints[id] = (rs485_network_hint_t){0};
+  }
   sync_phase_observed_count = 0u;
   sync_phase_unlocked_count = 0u;
   sync_phase_control_peak_ticks = 0u;
@@ -9268,6 +9742,8 @@ int main(void)
   /* РАННИЙ UART для диагностики: инициализация сразу после тактирования */
   MX_USART1_UART_Init();
   MX_USART2_UART_Init();
+  memset(&unnumbered, 0, sizeof(unnumbered));
+  unnumbered.tx_index = unnumbered.rx_index = UNNUMBERED_BYTES;
   rs485_load_local_uid();
   rs485_local_uid_hint = rs485_compute_local_node_id();
   rs485_master_claim_delay_ms = rs485_compute_master_claim_delay_ms();
@@ -9371,6 +9847,7 @@ int main(void)
   MX_SPI4_Init();
   MX_TIM1_Init();
   MX_SPI1_Init();
+  board_detect_and_init_outputs();
   MX_SPI3_Init();
   ws2812_spi_init();
   ws2812_gpio_test_init();
@@ -9721,6 +10198,7 @@ int main(void)
     main_loop_heartbeat++;
     last_heartbeat_ms = HAL_GetTick();
   uint32_t now = last_heartbeat_ms;
+    bmi30_digipot_service();
 
 #if MAIN_LOOP_ISOLATION_TEST && (MAIN_LOOP_ISOLATION_STAGE == 0)
   {
@@ -10145,7 +10623,7 @@ main_loop_second_half:
   pb2_spi3_direct_test_service(now);
   ws2812_status_service(now);
   ws2812_spi_service(now);
-  relay_service();
+  board_outputs_service();
   /* Обработка приёма по UART1: сбор строки и разбор команд (вне ISR) */
   while(uart1_rx_ring_rd != uart1_rx_ring_wr){
     uint8_t ch = uart1_rx_ring[uart1_rx_ring_rd & (UART1_RX_RING_SZ-1)];
@@ -11193,7 +11671,7 @@ static void MX_SPI1_Init(void)
   hspi1.Init.CLKPolarity = SPI_POLARITY_LOW;
   hspi1.Init.CLKPhase = SPI_PHASE_1EDGE;
   hspi1.Init.NSS = SPI_NSS_SOFT;
-  hspi1.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_16;
+  hspi1.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_256;
   hspi1.Init.FirstBit = SPI_FIRSTBIT_MSB;
   hspi1.Init.TIMode = SPI_TIMODE_DISABLE;
   hspi1.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
@@ -11847,14 +12325,8 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_WritePin(Data_ready_GPIO22_GPIO_Port, Data_ready_GPIO22_Pin, GPIO_PIN_RESET);
 
   /* USER CODE BEGIN MX_GPIO_Init_PC13 */
-  /* PC1: active-high relay. Preload OFF before enabling the output driver. */
-  HAL_GPIO_WritePin(RELAY_GPIO_Port, RELAY_Pin, GPIO_PIN_RESET);
-  GPIO_InitStruct.Pin = RELAY_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_PULLDOWN;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(RELAY_GPIO_Port, &GPIO_InitStruct);
-
+  /* Leave the revision-dependent pins in reset (high impedance). On v1.1
+     PC1 is an analog supply monitor. Board detection configures the relay. */
   /* Configure PC13 as USER BUTTON Input */
   // Active High (Press=1) means we need PULLDOWN to keep it 0 when released.
   GPIO_InitStruct.Pin = GPIO_PIN_13;

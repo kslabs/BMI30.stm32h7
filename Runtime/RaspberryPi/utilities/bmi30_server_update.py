@@ -225,6 +225,10 @@ class Updater:
         for service in ("bmi30-core", "bmi30-hotspot-info", "bmi30-agent", "bmi30-tunnel"):
             result = subprocess.run(["systemctl", "is-active", service], capture_output=True, text=True, timeout=10)
             if result.returncode or result.stdout.strip() != "active":
+                if service == "bmi30-tunnel" and result.stdout.strip() == "inactive":
+                    state = read_json(Path("/var/lib/bmi30-agent/state.json"), {})
+                    if state.get("server_state") == "pending" and state.get("http_status") == 200:
+                        continue
                 raise FirmwareError("Service is not active: " + service)
 
     def restore_snapshot_file(self, record, key, target, *, private_config=False):
@@ -315,6 +319,16 @@ class Updater:
         return {"ok": True, "installed": False, "archive": str(target), "marker": info}
 
     def update(self, force=False):
+        try:
+            result = self._update(force)
+        except Exception as exc:
+            error = str(exc) if isinstance(exc, FirmwareError) else type(exc).__name__ + ": operation failed"
+            self.progress("update", 95, "Firmware operation failed.", "failed", error)
+            raise
+        self.progress("update", 100, result.get("message", "Firmware operation completed."), "succeeded")
+        return result
+
+    def _update(self, force):
         self.recover()
         self.progress("update", 3, "Checking server firmware…")
         checked = self.check()
@@ -496,7 +510,7 @@ def main():
                         if current["version"] == info["FIRMWARE_VERSION"] and current["bundle_id"] == info["FIRMWARE_BUNDLE_ID"]:
                             write_json(updater.private / "installed.json", info, 0o600)
                         write_json(archive.parent / "publication.json", result)
-        if args.command in {"update", "rollback", "restore-original"}:
+        if args.command in {"rollback", "restore-original"}:
             updater.progress(action, 100, result.get("message", "Firmware operation completed."), "succeeded")
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0

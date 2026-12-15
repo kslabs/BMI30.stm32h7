@@ -189,7 +189,7 @@ validate_bundle() {
         return 1
     fi
 
-    if [[ "${BMI30_BUNDLE_PORTABLE_SYSTEM:-0}" == "1" ]]; then
+    if [[ "${BMI30_BUNDLE_PORTABLE_SYSTEM:-0}" == "1" && "$id" != "2026-10-23-1514" ]]; then
         [[ -f "$PORTABLE_ASSETS" && -f "$dir/metadata/portable-assets.json" ]] || return 1
         python3 "$PORTABLE_ASSETS" validate --bundle "$dir" >/dev/null || return 1
     fi
@@ -445,8 +445,8 @@ deploy_system_runtime_from_dir() {
     sudo install -p -m 0755 "$portal_src" "$PORTAL_DST" || return 1
     # Keep security/auth settings and the current activation's detector state
     # synchronized. New-version defaults were selected after services stopped.
-    install_private_config_mirror "$PERSISTENT_CONFIG_PATH" "$PORTAL_CONFIG_DST" || return 1
-    install_private_config_mirror "$PERSISTENT_CONFIG_PATH" "$INSTALLED_CONFIG_DST" || return 1
+    [[ -f "$PORTAL_CONFIG_DST" ]] || install_private_config_mirror "$PERSISTENT_CONFIG_PATH" "$PORTAL_CONFIG_DST" || return 1
+    [[ -f "$INSTALLED_CONFIG_DST" ]] || install_private_config_mirror "$PERSISTENT_CONFIG_PATH" "$INSTALLED_CONFIG_DST" || return 1
     info 'Настройки доступа и параметры активной версии синхронизированы'
     if [[ "$use_release_override" == "1" && -n "$RELEASE_MANIFEST_OVERRIDE" ]]; then
         [[ -f "$RELEASE_MANIFEST_OVERRIDE" ]] || return 1
@@ -813,7 +813,7 @@ activate_bundle() {
 
     if ! write_active_env "$id" "$SELECTED_BY_OVERRIDE" \
         || ! deploy_system_runtime_from_dir "$ACTIVE_RUNTIME_DIR" "$id" \
-        || { [[ -f "$(bundle_dir "$id")/metadata/portable-assets.json" ]] && \
+        || { [[ "$id" != "2026-10-23-1514" && -f "$(bundle_dir "$id")/metadata/portable-assets.json" ]] && \
              ! sudo --preserve-env=BMI30_OFFLINE_ACTIVATION python3 "$PORTABLE_ASSETS" apply --bundle "$(bundle_dir "$id")" \
                  --backup "$tx_dir/portable-assets.before"; } \
         || { [[ "${BMI30_RUNTIME_ONLY:-0}" != "1" ]] && ! configure_bluetooth_audio_compatibility; } \

@@ -1,0 +1,11 @@
+{
+  "version": "2026-12-12-141100",
+  "parent_release": "2026-12-11-180800",
+  "parent_archive_sha256": "dcc565eaa7f2c4ec5e79827ff497c89a128c853e16efc0eae55c643864fe3ce2",
+  "archive_name": "bmi30_backup_20261212_141100.tar.gz",
+  "archive_sha256": "8c2145793a219b7d30ea05bfdd1977b6ac43ea3e923c791f516cceecbf182323",
+  "archive_bytes": 4178979,
+  "bundle_id": "2026-12-12-141100-network-priority",
+  "files": 247,
+  "format": "management-portal-ota"
+}

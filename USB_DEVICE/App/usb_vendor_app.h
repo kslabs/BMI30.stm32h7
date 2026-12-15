@@ -39,6 +39,13 @@ void vnd_host_session_boot_init(void);
 #define VND_CMD_GET_RX_PHASE     0x4Eu /* EP0 IN: RXP1, measured per-channel RX polarity */
 #define VND_CMD_GET_COMM_RECOVERY 0x4Fu /* EP0 IN: COM1, 24 bytes; local K1 request */
 #define VND_CMD_ACK_COMM_RECOVERY 0x50u /* EP0 OUT: wValue=u16 generation; durable host acknowledgement */
+#define VND_CMD_GET_HW_INFO       0x51u /* EP0 IN: BHW1 boot-time board identification */
+#define VND_HW_INFO_SIZE 12u
+#define VND_CMD_SET_NETWORK_HINT  0x52u
+#define VND_CMD_GET_NETWORK_HINT  0x53u
+#define VND_CMD_MONO_LED          0x54u /* PCB 1.1: EP0 OUT wValue 0/1; IN "MON1" + PD12 level */
+#define VND_CMD_DIGIPOT           0x55u /* PCB 1.1: volatile W0/W1, EP0 OUT submit / IN POT1 result */
+#define VND_NETWORK_HINT_SIZE     12u /* NWH1, version, node, flags (1 AP, 2 direct WAN), channel, LE age_ms */
 #define VND_COMM_RECOVERY_SIZE 24u
 #define VND_TX_PHASE_STATUS_SIZE 16u
 #define VND_CMD_SET_RELAY_ENABLE 0x4Au /* strict u8 0/1, RAM only; 0 stops immediately */
@@ -415,6 +422,7 @@ uint16_t vnd_build_rs485_sensor(uint8_t device_id,
 uint16_t vnd_build_sync_diag(uint8_t *dst, uint16_t max_len);
 uint16_t vnd_build_tx_phase(uint8_t *dst, uint16_t max_len);
 uint16_t vnd_build_relay_status(uint8_t *dst, uint16_t max_len);
+uint16_t vnd_build_hw_info(uint8_t *dst, uint16_t max_len);
 void vnd_get_lcd_sync_snapshot(vnd_lcd_sync_snapshot_t *out);
 void vnd_lcd_role_overlay_configure(uint8_t enabled, uint8_t period_s, uint8_t duration_s);
 

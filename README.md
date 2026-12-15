@@ -1,6 +1,6 @@
 # BMI30 — текущая исходная база
 
-Разработка продолжается в `main` от STM32 **1.2.59-host-tx-lcd** и Raspberry runtime **2026-11-06-151000**.
+Текущие выпуски — [STM32 1.2.64-discovery](FirmwareReleases/STM32/1.2.64-discovery/) и [Raspberry Pi 2026-12-12-142000](FirmwareReleases/RaspberryPi/2026-12-12-142000/). Raspberry Pi обновляется через портал BMI30. Для STM32 доступен проверенный BIN для записи через ST-LINK.
 
 - STM32: `Core/`, `USB_DEVICE/`, `Drivers/`, `Middlewares/`; полный SDK в `SDK/`, закреплённая сборка в `BuildSupport/STM32/`.
 - Raspberry: полное дерево выпуска в `Runtime/RaspberryPi/`; активные компоненты определяет внешний `host/bmi30_split_active_version.env`.

@@ -1,0 +1,50 @@
+{
+  "artifacts": {
+    "BMI30-STM32-1.2.64-discovery-sources.tar.gz": {
+      "bytes": 7615010,
+      "sha256": "5884cd8394edad15f4164bfb7af70a1cdd89b6b94d04e0b2abed80a183dd833b"
+    },
+    "BMI30-STM32-1.2.64-discovery.bin": {
+      "bytes": 335852,
+      "sha256": "71c33057dab778b18e9fd9115ecd2f878fb8e3c308723aa0ecf51241a6d5aa68"
+    },
+    "BMI30-STM32-1.2.64-discovery.elf": {
+      "bytes": 3222832,
+      "sha256": "509483dfa288ec4370310c1cc356b5aa0cbe8af486f936cec3fc094e5d67975b"
+    },
+    "BMI30-STM32-1.2.64-discovery.map": {
+      "bytes": 2481397,
+      "sha256": "db9adff1aaf7c0f46d12928cc1f969a9a819ed3669ae649bd6fce726816289cb"
+    }
+  },
+  "board_info": "BHW1",
+  "gpio": {
+    "legacy": "PC1",
+    "unknown": null,
+    "v1.1": "PE0"
+  },
+  "network_hint": "NWH1",
+  "parent_release": "1.2.63-digipot",
+  "relay_status": "RLY1",
+  "sources": {
+    "project_files": 1090,
+    "sdk_files": 227
+  },
+  "version": "1.2.64-discovery",
+  "mono_strip": {
+    "v1.1": "PD12",
+    "gate": "T3",
+    "active_high": true
+  },
+  "digipot": {
+    "control": "POT1",
+    "request": 85,
+    "active_codes": [
+      0,
+      256
+    ],
+    "ADC1": "W1",
+    "ADC2": "W0",
+    "writes_eeprom": false
+  }
+}

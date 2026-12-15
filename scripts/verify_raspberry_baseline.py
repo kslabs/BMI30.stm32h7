@@ -10,11 +10,12 @@ import shlex
 import tarfile
 
 
-VERSION = "2026-11-06-151000"
-ARCHIVE_NAME = "bmi30_backup_20261106_151000.tar.gz"
-ARCHIVE_SHA256 = "129555be6524ee69f036516d2d03de086a5ab71d6c74cfb9a5e5dfccc03f8ba8"
-MEMBER_COUNT = 173
-SUM_COUNT = 158
+VERSION = "2026-12-12-142000"
+BUNDLE_ID = VERSION + "-network-priority"
+ARCHIVE_NAME = "bmi30_backup_20261212_142000.tar.gz"
+ARCHIVE_SHA256 = "6a36a886da9c801c5d8e20ba46b86b451209b394e4c55d8dda746b85017359e8"
+MEMBER_COUNT = 250
+SUM_COUNT = 235
 DOCUMENTS = "/home/techaid/Documents/"
 ACTIVE_PROJECT = "host/bmi30_active_runtime/project/"
 
@@ -67,7 +68,7 @@ def parse_env(data: bytes) -> dict[str, str]:
 
 def verify(root: Path) -> dict[str, object]:
     runtime = root / "Runtime" / "RaspberryPi"
-    archive = root / "FirmwareReleases" / "RaspberryPi" / VERSION / ARCHIVE_NAME
+    archive = root / "FirmwareReleases" / "RaspberryPi" / VERSION / "ota" / ARCHIVE_SHA256[:12] / ARCHIVE_NAME
     require(archive.is_file() and not archive.is_symlink(), "Canonical release archive is missing or a symlink")
     require(sha256(archive.read_bytes()) == ARCHIVE_SHA256, "Canonical release archive SHA256 mismatch")
     for parent in (runtime.parent, runtime):
@@ -95,7 +96,7 @@ def verify(root: Path) -> dict[str, object]:
     for path in runtime.rglob("*"):
         require(not path.is_symlink(), f"Symlink is not allowed: {path}")
 
-    bundle_relative = f"host/bmi30_split_bundles/{VERSION}"
+    bundle_relative = f"host/bmi30_split_bundles/{BUNDLE_ID}"
     bundle = runtime / bundle_relative
     sums_name = bundle_relative + "/SHA256SUMS"
     sums: dict[str, str] = {}
@@ -115,12 +116,16 @@ def verify(root: Path) -> dict[str, object]:
 
     active = parse_env(expected["host/bmi30_split_active_version.env"])
     manifest = parse_env(expected[bundle_relative + "/manifest.env"])
-    require(active.get("BMI30_SPLIT_BUNDLE_ID") == VERSION, "Outer active bundle differs from baseline")
-    require(manifest.get("BMI30_BUNDLE_ID") == VERSION, "Bundle manifest ID differs from baseline")
+    require(active.get("BMI30_SPLIT_BUNDLE_ID") == BUNDLE_ID, "Outer active bundle differs from baseline")
+    require(manifest.get("BMI30_BUNDLE_ID") == BUNDLE_ID, "Bundle manifest ID differs from baseline")
+    release = parse_env(expected["host/bmi30_firmware_release.env"])
+    require(release.get("BMI30_FIRMWARE_VERSION") == VERSION and release.get("BMI30_FIRMWARE_BUNDLE_ID") == BUNDLE_ID,
+            "Firmware release differs from baseline")
     references = {
         "core": ("BMI30_CORE_PATH", "BMI30_BUNDLE_CORE_REL"),
         "engine": ("BMI30_ENGINE_SOURCE", "BMI30_BUNDLE_ENGINE_REL"),
         "gui": ("BMI30_GUI_PATH", "BMI30_BUNDLE_GUI_REL"),
+        "portal": ("BMI30_PORTAL_PATH", "BMI30_BUNDLE_PORTAL_REL"),
     }
     resolved: dict[str, str] = {}
     for component, (active_key, manifest_key) in references.items():

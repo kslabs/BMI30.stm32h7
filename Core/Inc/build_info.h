@@ -8,9 +8,9 @@ extern "C" {
 // Семантическая версия прошивки
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 2
-#define FW_VERSION_PATCH 59  // Valid LCD boot frame; host TX lease preserved
+#define FW_VERSION_PATCH 64
 
-#define FW_VERSION_STR  "1.2.59-host-tx-lcd"
+#define FW_VERSION_STR  "1.2.64-discovery"
 
 // Опционально: можно переопределить через ключ компиляции -DGIT_HASH="..."
 #ifndef GIT_HASH

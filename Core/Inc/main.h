@@ -140,9 +140,26 @@ extern volatile uint32_t systick_heartbeat;
 #define OPTIC_TX_Pin GPIO_PIN_10
 #define OPTIC_TX_GPIO_Port GPIOA
 
+/* Physical receiver board, identified before exposing USB. */
+typedef enum {
+  BMI30_BOARD_UNKNOWN = 0,
+  BMI30_BOARD_LEGACY = 1,
+  BMI30_BOARD_V11 = 2
+} bmi30_board_revision_t;
+bmi30_board_revision_t bmi30_board_revision(void);
+
+/* Manual, volatile MCP4261 control on PCB 1.1. EP0 never drives SPI directly. */
+#define BMI30_DIGIPOT_STATUS_SIZE 12u
+uint8_t bmi30_digipot_submit(uint16_t command, uint16_t token);
+void bmi30_digipot_status(uint8_t dst[BMI30_DIGIPOT_STATUS_SIZE]);
+
+/* PCB 1.1: PD12_LED_PWR drives the active-high gate of T3 for CN5/CN6. */
+#define MONO_LED_Pin GPIO_PIN_12
+#define MONO_LED_GPIO_Port GPIOD
+void mono_led_set(uint8_t on);
+uint8_t mono_led_level(void);
+
 /* Independent host-controlled relay; active HIGH, disabled after reset. */
-#define RELAY_Pin GPIO_PIN_1
-#define RELAY_GPIO_Port GPIOC
 #define RELAY_MAX_DURATION_MS 0x7FFFFFFFu
 typedef struct {
   uint8_t enabled, active, pin, mode; /* 0=idle, 1=timed, 2=held test */
@@ -243,6 +260,8 @@ typedef struct {
 } rs485_selected_slave_snapshot_t;
 
 void rs485_role_get_selected_slave_snapshot(rs485_selected_slave_snapshot_t *out);
+uint8_t rs485_network_set_hint(uint16_t value);
+uint8_t rs485_network_get_hint(uint16_t node, uint8_t *out);
 typedef struct {
   uint8_t node_id;
   uint16_t flags;
@@ -270,6 +289,7 @@ void rs485_identity_set_local_rpi_info(uint16_t rpi_number,
                                        const uint8_t ip4[4]);
 void rs485_identity_request_scan(void);
 uint8_t rs485_identity_get_snapshot(uint8_t node_id, rs485_identity_snapshot_t *out);
+void rs485_get_unnumbered(uint8_t *out);
 
 #define RS485_SENSOR_FLAG_VALID   0x0001u
 #define RS485_SENSOR_FLAG_LOCAL   0x0002u

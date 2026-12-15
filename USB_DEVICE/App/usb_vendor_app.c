@@ -5265,6 +5265,10 @@ uint16_t vnd_build_rs485_ident(uint8_t node_id, uint8_t *dst, uint16_t max_len)
     vnd_rs485_ident_v1_t st;
     rs485_identity_snapshot_t snap;
 
+    if (node_id == 0xfeu && dst != NULL && max_len >= 24u) {
+        rs485_get_unnumbered(dst);
+        return 24u;
+    }
     if ((dst == NULL) || (max_len < (uint16_t)sizeof(st))) {
         return 0u;
     }
@@ -5432,6 +5436,28 @@ uint16_t vnd_build_tx_phase(uint8_t *dst, uint16_t max_len)
     return VND_TX_PHASE_STATUS_SIZE;
 }
 
+uint16_t vnd_build_hw_info(uint8_t *dst, uint16_t max_len)
+{
+    if (dst == NULL || max_len < VND_HW_INFO_SIZE) return 0u;
+    bmi30_board_revision_t revision = bmi30_board_revision();
+    memset(dst, 0, VND_HW_INFO_SIZE);
+    memcpy(dst, "BHW1", 4u);
+    dst[4] = 1u;
+    dst[5] = (uint8_t)revision;
+    dst[7] = 0xFFu; /* Port A=0, B=1, ...; 0xFF = no relay selected */
+    dst[8] = 0xFFu;
+    if (revision == BMI30_BOARD_V11) {
+        dst[6] = 3u; /* bit 0: MCP4261 identified, bit 1: relay available */
+        dst[7] = 4u; /* PE0 */
+        dst[8] = 0u;
+    } else if (revision == BMI30_BOARD_LEGACY) {
+        dst[6] = 2u;
+        dst[7] = 2u; /* PC1 */
+        dst[8] = 1u;
+    }
+    return VND_HW_INFO_SIZE;
+}
+
 uint16_t vnd_build_relay_status(uint8_t *dst, uint16_t max_len)
 {
     if(dst == NULL || max_len < VND_RELAY_STATUS_SIZE) return 0u;
@@ -5502,6 +5528,7 @@ void vnd_host_session_revoke(void)
     uint32_t primask = __get_PRIMASK();
     __disable_irq();
     vnd_host_usb_generation++;
+    mono_led_set(0u);
     tx_host_lease_revoke(&vnd_host_lease);
     (void)vnd_tx_publish_locked(HAL_GetTick());
     __set_PRIMASK(primask);

@@ -16,6 +16,7 @@
 #include "usbd_cdc.h"      // для типов и макросов CDC
 #include "usbd_cdc_custom.h"
 #include "usbd_ctlreq.h"
+#include "main.h"
 #include <stdio.h>
 #include "usb_vendor_app.h" // ДОБАВЛЕНО: для VND_CMD_* и vnd_build_status
 #include "adc_stream.h"
@@ -613,6 +614,62 @@ static uint8_t USBD_CDCVND_Setup(USBD_HandleTypeDef *pdev, USBD_SetupReqTypedef 
       }
       USBD_CtlError(pdev, req);
       return (uint8_t)USBD_FAIL;
+    } else if (req->bRequest == VND_CMD_SET_NETWORK_HINT) {
+      if (req->bmRequest != 0x40u || req->wIndex != 0u || req->wLength != 0u ||
+          !rs485_network_set_hint(req->wValue)) {
+        USBD_CtlError(pdev, req); return (uint8_t)USBD_FAIL;
+      }
+      USBD_CtlSendStatus(pdev);
+      return (uint8_t)USBD_OK;
+    } else if (req->bRequest == VND_CMD_GET_NETWORK_HINT) {
+      static uint8_t hint[VND_NETWORK_HINT_SIZE] __attribute__((section(".ram_d2"), aligned(32)));
+      if (req->bmRequest != 0xC0u || req->wIndex != 0u || req->wLength != sizeof(hint) ||
+          !rs485_network_get_hint(req->wValue, hint)) {
+        USBD_CtlError(pdev, req); return (uint8_t)USBD_FAIL;
+      }
+      USBD_CtlSendData(pdev, hint, sizeof(hint));
+      return (uint8_t)USBD_OK;
+    } else if (req->bRequest == VND_CMD_DIGIPOT) {
+      static uint8_t status[BMI30_DIGIPOT_STATUS_SIZE] __attribute__((section(".ram_d2"), aligned(32)));
+      if (bmi30_board_revision() == BMI30_BOARD_V11) {
+        if (req->bmRequest == 0xC0u && req->wIndex == 0u && req->wValue == 0u && req->wLength == sizeof(status)) {
+          bmi30_digipot_status(status);
+          USBD_CtlSendData(pdev, status, sizeof(status));
+          return (uint8_t)USBD_OK;
+        }
+        if (req->bmRequest == 0x40u && req->wLength == 0u && bmi30_digipot_submit(req->wValue, req->wIndex)) {
+          USBD_CtlSendStatus(pdev);
+          return (uint8_t)USBD_OK;
+        }
+      }
+      USBD_CtlError(pdev, req);
+      return (uint8_t)USBD_FAIL;
+    } else if (req->bRequest == VND_CMD_MONO_LED) {
+      if (bmi30_board_revision() == BMI30_BOARD_V11 && req->wIndex == 0u) {
+        if (req->bmRequest == 0x40u && req->wLength == 0u && req->wValue <= 1u) {
+          mono_led_set((uint8_t)req->wValue);
+          USBD_CtlSendStatus(pdev);
+          return (uint8_t)USBD_OK;
+        }
+        static uint8_t status[5] __attribute__((section(".ram_d2"), aligned(32)));
+        if (req->bmRequest == 0xC0u && req->wLength == sizeof(status) && req->wValue == 0u) {
+          memcpy(status, "MON1", 4u);
+          status[4] = mono_led_level();
+          USBD_CtlSendData(pdev, status, sizeof(status));
+          return (uint8_t)USBD_OK;
+        }
+      }
+      USBD_CtlError(pdev, req);
+      return (uint8_t)USBD_FAIL;
+    } else if (req->bRequest == VND_CMD_GET_HW_INFO) {
+      static uint8_t buf[VND_HW_INFO_SIZE] __attribute__((section(".ram_d2"), aligned(32)));
+      if (req->bmRequest != 0xC0u || req->wLength != sizeof(buf) ||
+          req->wValue != 0u || req->wIndex != 0u) {
+        USBD_CtlError(pdev, req); return (uint8_t)USBD_FAIL;
+      }
+      uint16_t l = vnd_build_hw_info(buf, sizeof(buf));
+      USBD_CtlSendData(pdev, buf, l);
+      return (uint8_t)USBD_OK;
     } else if (req->bmRequest == 0xC0u && req->bRequest == VND_CMD_GET_COMM_RECOVERY) {
       static uint8_t buf[VND_COMM_RECOVERY_SIZE] __attribute__((section(".ram_d2"), aligned(32)));
       if (req->wLength != sizeof(buf) || req->wValue != 0u || req->wIndex != 0u) {
