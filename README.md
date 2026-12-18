@@ -1,6 +1,8 @@
 # BMI30 — текущая исходная база
 
-Текущие выпуски — [STM32 1.2.65-leader](FirmwareReleases/STM32/1.2.65-leader/), [портал Raspberry Pi 2026-12-17-180100](FirmwareReleases/RaspberryPi/2026-12-17-180100/README_RU.md) и [агент 0.2.8](Runtime/RaspberryPi/agent_transport/README_RU.md). Портал и агент обновляются отдельно. Для STM32 доступен проверенный BIN для записи через ST-LINK.
+Для испытаний АРУ подготовлены [STM32 1.2.66-agc](FirmwareReleases/STM32/1.2.66-agc/README_RU.md), [Raspberry Pi 2026-12-18-183000](FirmwareReleases/RaspberryPi/2026-12-18-183000/README_RU.md) и [системный комплект 2026-12-18-183100](FirmwareReleases/Publication/2026-12-18-183100/README_RU.md). Физические испытания этого выпуска ещё не проводились.
+
+Версии до АРУ — [STM32 1.2.65-leader](FirmwareReleases/STM32/1.2.65-leader/), [портал Raspberry Pi 2026-12-17-180100](FirmwareReleases/RaspberryPi/2026-12-17-180100/README_RU.md) и [агент 0.2.8](Runtime/RaspberryPi/agent_transport/README_RU.md). Портал и агент обновляются отдельно. Для STM32 доступен проверенный BIN для записи через ST-LINK.
 
 [Hub](HostTools/server/bmi30_inventory/agent_transport/README_RU.md) принимает изменения отчётов агента и независимо проверяет доступность портала. [Обмен через туннели](HostTools/server/bmi30_inventory/hub_transport/README_RU.md) поддерживает сжатие страниц и передачу изменений статуса. [Обмен между приборами](Runtime/RaspberryPi/group_transport/README_RU.md) обновляется отдельно.
 

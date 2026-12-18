@@ -150,6 +150,7 @@ bmi30_board_revision_t bmi30_board_revision(void);
 
 /* Manual, volatile MCP4261 control on PCB 1.1. EP0 never drives SPI directly. */
 #define BMI30_DIGIPOT_STATUS_SIZE 12u
+void bmi30_digipot_on_phase_start(uint32_t phase_cycles);
 uint8_t bmi30_digipot_submit(uint16_t command, uint16_t token);
 void bmi30_digipot_status(uint8_t dst[BMI30_DIGIPOT_STATUS_SIZE]);
 

@@ -679,7 +679,15 @@ static uint8_t diag_b_buf[VND_FRAME_MAX_SIZE];
 /* Последовательно подготовленная пара для текущего stream_seq в DIAG: */
 static uint32_t diag_prepared_seq = 0xFFFFFFFFu;
 static uint32_t diag_current_pair_seq = 0xFFFFFFFFu;
-static uint16_t win_start0 = 0, win_len0 = 0, win_start1 = 0, win_len1 = 0;
+static volatile uint16_t win_start0 = 0, win_len0 = 0, win_start1 = 0, win_len1 = 0;
+
+/* Also respect manual SET_WINDOWS/SET_ROI_US when the ROI is moved early. */
+uint16_t vnd_first_roi_sample(void)
+{
+    uint16_t first = win_len0 ? win_start0 : 200u;
+    if (win_len1 && win_start1 < first) first = win_start1;
+    return first;
+}
 static uint8_t win_auto = 1; /* авто-окно для ROI (зависит от частоты) */
 
 #ifndef VND_ROI_LEN_DEFAULT

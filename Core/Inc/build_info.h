@@ -8,9 +8,9 @@ extern "C" {
 // Семантическая версия прошивки
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 2
-#define FW_VERSION_PATCH 65
+#define FW_VERSION_PATCH 66
 
-#define FW_VERSION_STR  "1.2.65-leader"
+#define FW_VERSION_STR  "1.2.66-agc"
 
 // Опционально: можно переопределить через ключ компиляции -DGIT_HASH="..."
 #ifndef GIT_HASH

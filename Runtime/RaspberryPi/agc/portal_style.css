@@ -1,0 +1,3 @@
+    #digital-pot .agc-target{display:flex;align-items:center;gap:12px;margin-top:8px;font-size:13px;font-weight:600}
+    #digital-pot .agc-target input{width:15ch;max-width:60%;font:inherit;text-align:right;font-variant-numeric:tabular-nums;padding:6px 8px}
+    #digital-pot [data-pot-auto-note]{display:block;margin:4px 0 10px;color:var(--muted)}

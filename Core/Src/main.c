@@ -8867,8 +8867,15 @@ enum { POT_IDLE, POT_BUSY, POT_OK, POT_IO_ERROR, POT_VERIFY_ERROR };
 #define POT_READ_BOTH 0x8000u
 static volatile uint8_t pot_status;
 static volatile struct {
+  uint32_t submitted;
   uint16_t token, command, w0, w1;
 } pot __attribute__((section(".ram_dtcm")));
+
+static volatile struct {
+  uint32_t phase_cycles;
+  uint16_t values[4], other;
+  uint8_t step, active;
+} pot_spi __attribute__((section(".ram_dtcm")));
 
 uint8_t bmi30_digipot_submit(uint16_t command, uint16_t token)
 {
@@ -8882,54 +8889,164 @@ uint8_t bmi30_digipot_submit(uint16_t command, uint16_t token)
   }
   pot.token = token;
   pot.command = command;
+  pot.submitted = HAL_GetTick();
+  pot_spi.active = 0u;
+  pot_spi.step = 0u;
   pot_status = POT_BUSY;
   return 1u;
 }
 
 void bmi30_digipot_status(uint8_t dst[BMI30_DIGIPOT_STATUS_SIZE])
 {
-  /* Called from SETUP. The main loop publishes a complete result atomically. */
-  uint16_t w0 = pot_status == POT_OK ? pot.w0 : 0xFFFFu;
-  uint16_t w1 = pot_status == POT_OK ? pot.w1 : 0xFFFFu;
-  uint16_t token = pot_status == POT_IDLE ? 0u : pot.token;
+  /* Snapshot one state even if the SPI interrupt completes during SETUP. */
+  uint8_t state = pot_status;
+  uint16_t w0 = state == POT_OK ? pot.w0 : 0xFFFFu;
+  uint16_t w1 = state == POT_OK ? pot.w1 : 0xFFFFu;
+  uint16_t token = state == POT_IDLE ? 0u : pot.token;
   memcpy(dst, "POT1", 4u);
-  dst[4] = 1u; dst[5] = pot_status;
+  dst[4] = 1u; dst[5] = state;
   dst[6] = (uint8_t)token; dst[7] = (uint8_t)(token >> 8);
   dst[8] = (uint8_t)w0; dst[9] = (uint8_t)(w0 >> 8);
   dst[10] = (uint8_t)w1; dst[11] = (uint8_t)(w1 >> 8);
 }
 
+/* SPI1 belongs exclusively to MCP4261. Only the pre-ADC board probe above
+   uses blocking HAL. During streaming, each 16-bit frame is preloaded into
+   the SPI FIFO. EOT ends CS and advances the read/write/readback sequence.
+   No SPI polling, HAL delays or busy waits in either interrupt. */
+#define POT_TIMEOUT_MS 250u
+#define POT_LAST_START_SAMPLE 96u
+static uint8_t pot_early_window(void)
+{
+  /* At 240 kS/s and PLL3P/256 = 390625 Hz a frame takes ~10 samples.
+     Keep the whole second and last thirds quiet. Check BOTH actual DMA
+     positions, also for delayed interrupts, late retries and readbacks. */
+  uint32_t a = DMA1_Stream0->NDTR, b = DMA1_Stream1->NDTR;
+  /* Reserve 48 samples, including the last frame at up to 600 kS/s. */
+  uint32_t first = vnd_first_roi_sample();
+  return adc_stream_get_active_samples() == 600u &&
+         first >= 48u && 600u - a <= first - 48u && 600u - b <= first - 48u &&
+         (DMA1_Stream0->CR & DMA_SxCR_EN) && (DMA1_Stream1->CR & DMA_SxCR_EN) &&
+         (600u - a) <= POT_LAST_START_SAMPLE && (600u - b) <= POT_LAST_START_SAMPLE &&
+         (uint32_t)(DWT->CYCCNT - pot_spi.phase_cycles) < SystemCoreClock / 2500u;
+}
+
+static void pot_spi_stop(void)
+{
+  HAL_GPIO_WritePin(MCP4261_SPI_NSS_GPIO_Port, MCP4261_SPI_NSS_Pin, GPIO_PIN_SET);
+  SPI1->IER = 0u;
+  SPI1->IFCR = SPI_IFCR_EOTC | SPI_IFCR_SUSPC | SPI_IFCR_TXTFC | SPI_IFCR_OVRC | SPI_IFCR_UDRC | SPI_IFCR_MODFC;
+  CLEAR_BIT(SPI1->CR1, SPI_CR1_SPE);
+}
+
+static void pot_spi_start(uint8_t command, uint8_t data)
+{
+  MODIFY_REG(SPI1->CR2, SPI_CR2_TSIZE, 2u);
+  SET_BIT(SPI1->CR1, SPI_CR1_SPE);
+  *(__IO uint8_t *)&SPI1->TXDR = command;
+  *(__IO uint8_t *)&SPI1->TXDR = data;
+  HAL_GPIO_WritePin(MCP4261_SPI_NSS_GPIO_Port, MCP4261_SPI_NSS_Pin, GPIO_PIN_RESET);
+  SET_BIT(SPI1->CR1, SPI_CR1_CSTART);
+  SPI1->IER = SPI_IER_EOTIE | SPI_IER_OVRIE | SPI_IER_MODFIE | SPI_IER_UDRIE;
+}
+
+static uint16_t pot_spi_finish(void)
+{
+  uint32_t flags = SPI1->SR;
+  uint16_t frame = 0u;
+  if ((flags & (SPI_SR_EOT | SPI_SR_OVR | SPI_SR_MODF | SPI_SR_UDR)) == SPI_SR_EOT &&
+      (flags & SPI_SR_RXP)) {
+    frame = (uint16_t)(*(__IO uint8_t *)&SPI1->RXDR) << 8;
+    if (SPI1->SR & SPI_SR_RXP) frame |= *(__IO uint8_t *)&SPI1->RXDR;
+    else frame = 0u;
+  }
+  pot_spi_stop();
+  return frame;
+}
+
+static void pot_complete(uint8_t result)
+{
+  pot.w0 = pot_spi.values[0];
+  pot.w1 = pot_spi.values[1];
+  /* Publish status before releasing active to a preempting DMA interrupt. */
+  pot_status = result;
+  pot_spi.active = 0u;
+}
+
+static void pot_launch(void)
+{
+  static const uint8_t reads[4] = {0x0Cu, 0x1Cu, 0x4Cu, 0x5Cu};
+  uint8_t step = pot_spi.step;
+  uint16_t cmd = pot.command;
+  uint8_t opcode = step == 4u ? (uint8_t)(((cmd >> 9) << 4) | ((cmd >> 8) & 1u))
+                              : reads[step < 4u ? step : step - 5u];
+  if (!pot_early_window()) {
+    pot_spi.active = 0u; /* resume this exact frame on the next synced edge */
+    return;
+  }
+  pot_spi_start(opcode, step == 4u ? (uint8_t)cmd : 0xFFu);
+}
+
+void bmi30_digipot_on_phase_start(uint32_t phase_cycles)
+{
+  if (pot_status != POT_BUSY || pot_spi.active) return;
+  if ((uint32_t)(HAL_GetTick() - pot.submitted) >= POT_TIMEOUT_MS) {
+    pot_status = POT_IO_ERROR;
+    return;
+  }
+  pot_spi.phase_cycles = phase_cycles;
+  pot_spi.active = 1u;
+  pot_launch();
+}
+
+void SPI1_IRQHandler(void)
+{
+  if (!pot_spi.active) return;
+  uint16_t frame = pot_spi_finish();
+  if (!(frame & 0x0200u)) {
+    pot_complete(POT_IO_ERROR);
+    return;
+  }
+  uint8_t step = pot_spi.step;
+  if (step != 4u) pot_spi.values[step < 4u ? step : step - 5u] = frame & 0x1FFu;
+  if (step == 3u || step == 8u) {
+    if (pot_spi.values[0] > 256u || pot_spi.values[1] > 256u ||
+        !(pot_spi.values[2] & 0x100u) || (pot_spi.values[3] & 0x1E0u) != 0x1E0u) {
+      pot_complete(POT_IO_ERROR);
+      return;
+    }
+    if (pot.command == POT_READ_BOTH) {
+      pot_complete(POT_OK);
+      return;
+    }
+    uint8_t wiper = (uint8_t)(pot.command >> 9);
+    uint16_t other = pot_spi.values[wiper ^ 1u];
+    uint8_t matched = pot_spi.values[wiper] == (pot.command & 0x1FFu);
+    if (step == 8u) {
+      pot_complete(matched && other == pot_spi.other ? POT_OK : POT_VERIFY_ERROR);
+      return;
+    }
+    if (matched) {
+      pot_complete(POT_OK);
+      return;
+    }
+    pot_spi.other = other;
+  }
+  pot_spi.step = step + 1u;
+  pot_launch();
+}
+
+/* Foreground watchdog can cancel a dead peripheral or an absent clock.
+   No transfer can be started by the main loop, including after a timeout. */
 static void bmi30_digipot_service(void)
 {
-  if (pot_status != POT_BUSY) return;
-  uint16_t command = pot.command;
-  uint16_t values[4] = {0};
-  uint8_t all_high = 1u;
-  uint8_t result = POT_IO_ERROR;
-  if (mcp4261_read_signature(values, &all_high)) {
-    result = POT_OK;
-    if (command != POT_READ_BOTH) {
-      uint8_t wiper = (uint8_t)(command >> 9);
-      uint16_t code = command & 0x01FFu;
-      uint16_t other = values[wiper ^ 1u];
-      if (values[wiper] != code) {
-        /* Table 7-2: address 0/1, WRITE = 00, D8 in command bit 0. */
-        uint8_t opcode = (uint8_t)((wiper << 4) | (code >> 8));
-        uint16_t response;
-        if (!mcp4261_transfer(opcode, (uint8_t)code, &response) || !(response & 0x0200u) ||
-            !mcp4261_read_signature(values, &all_high)) {
-          result = POT_IO_ERROR;
-        } else if (values[wiper] != code || values[wiper ^ 1u] != other) {
-          result = POT_VERIFY_ERROR;
-        }
-      }
-    }
-  }
+  if (pot_status != POT_BUSY || (uint32_t)(HAL_GetTick() - pot.submitted) < POT_TIMEOUT_MS) return;
   uint32_t primask = __get_PRIMASK();
   __disable_irq();
-  pot.w0 = values[0];
-  pot.w1 = values[1];
-  pot_status = result;
+  if (pot_status == POT_BUSY && (uint32_t)(HAL_GetTick() - pot.submitted) >= POT_TIMEOUT_MS) {
+    if (pot_spi.active) pot_spi_stop();
+    pot_complete(POT_IO_ERROR);
+  }
   __set_PRIMASK(primask);
 }
 
@@ -9849,6 +9966,10 @@ int main(void)
   MX_TIM1_Init();
   MX_SPI1_Init();
   board_detect_and_init_outputs();
+  if (board_revision == BMI30_BOARD_V11) {
+    HAL_NVIC_SetPriority(SPI1_IRQn, 5, 0);
+    HAL_NVIC_EnableIRQ(SPI1_IRQn);
+  }
   MX_SPI3_Init();
   ws2812_spi_init();
   ws2812_gpio_test_init();

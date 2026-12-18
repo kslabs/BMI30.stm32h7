@@ -1874,7 +1874,7 @@
     {
       "release": "RaspberryPi/2026-12-17-180100",
       "date": "2026-12-17",
-      "tier": "current",
+      "tier": "rollback",
       "files": 2,
       "path": "FirmwareReleases/RaspberryPi/2026-12-17-180100",
       "sha256": "ed6f37019cee03808261325d2469805a698e0513f61bcbf3b62d6344ae9d57b3",
@@ -1882,15 +1882,38 @@
       "tag": "rollback/raspberry-2026-12-17-180100"
     },
     {
-      "release": "Publication/2026-12-18-110000",
+      "release": "RaspberryPi/2026-12-18-183000",
       "date": "2026-12-18",
       "tier": "current",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-18-183000",
+      "sha256": "80ef47832be0eb4629da74603b112f43fdbd3b8da2e0a9b7d1895415fd16be31",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-18-183000/release.json",
+      "predecessor": "RaspberryPi/2026-12-17-180100",
+      "status": "bench-candidate"
+    },
+    {
+      "release": "Publication/2026-12-18-110000",
+      "date": "2026-12-18",
+      "tier": "rollback",
       "component": "bmi30-system",
       "files": 7,
       "path": "archives/rollback-releases/Publication/2026-12-18-110000",
       "sha256": "636aeb915d43e66be0ad16010fc1e72d3545f1c13811f0e813e9e70224968878",
       "qualification": "FirmwareReleases/Publication/2026-12-18-110000/release.json",
       "tag": "rollback/system-2026-12-18-110000"
+    },
+    {
+      "release": "Publication/2026-12-18-183100",
+      "date": "2026-12-18",
+      "tier": "current",
+      "component": "bmi30-system",
+      "files": 7,
+      "path": "archives/rollback-releases/Publication/2026-12-18-183100",
+      "sha256": "070e73ee169e032f68c59d527e1b375d28dd4c743054156a064733388d710ae6",
+      "qualification": "FirmwareReleases/Publication/2026-12-18-183100/release.json",
+      "predecessor": "Publication/2026-12-18-110000",
+      "status": "bench-candidate"
     },
     {
       "release": "STM32/1.2.44",
@@ -2023,13 +2046,24 @@
     {
       "release": "STM32/1.2.65-leader",
       "date": "2026-12-16",
-      "tier": "current",
+      "tier": "rollback",
       "files": 7,
       "path": "FirmwareReleases/STM32/1.2.65-leader",
       "sha256": "c874319659f79037096d750935d937f0af8ddd6f30462c830ccb377fd747a1e3",
       "predecessor": "STM32/1.2.64-discovery",
       "qualification": "FirmwareReleases/STM32/1.2.65-leader/README_RU.md",
       "tag": "rollback/stm32-1.2.65-leader"
+    },
+    {
+      "release": "STM32/1.2.66-agc",
+      "date": "2026-12-18",
+      "tier": "current",
+      "files": 7,
+      "path": "FirmwareReleases/STM32/1.2.66-agc",
+      "sha256": "972a6688e6e2300b76667d4dea1af56c4676923a84c8d68395f49e45b03f462c",
+      "predecessor": "STM32/1.2.65-leader",
+      "qualification": "FirmwareReleases/STM32/1.2.66-agc/README_RU.md",
+      "status": "bench-candidate"
     },
     {
       "release": "UniversalUSB/2026-11-05-202952",
@@ -2084,11 +2118,11 @@
     }
   ],
   "counts": {
-    "rollback": 169,
+    "rollback": 187,
     "archive": 55,
-    "current": 7,
+    "current": 8,
     "delete": 1
   },
   "remote_scope": "GitHub stores retained Git snapshots via rollback/ and archive/ tags; local release payloads stay local.",
-  "last_registration_date": "2026-12-15"
+  "last_registration_date": "2026-12-18"
 }

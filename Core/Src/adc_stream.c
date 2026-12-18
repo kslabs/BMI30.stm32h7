@@ -567,6 +567,8 @@ __attribute__((optimize("O2"))) static inline void adc_mark_ready_and_publish(ui
            rejects a late start, so SPI activity cannot enter the final two
            thirds of the half-period. */
         ws2812_spi_on_phase_start(phase_start_cycles);
+        /* Never put a peripheral transaction ahead of the marker or sync. */
+        bmi30_digipot_on_phase_start(phase_start_cycles);
         uint32_t backlog = frame_wr_seq - frame_rd_seq;
         if (backlog > frame_backlog_max) frame_backlog_max = backlog;
         /* Continuous acquisition: reserve both DMA banks by discarding only the

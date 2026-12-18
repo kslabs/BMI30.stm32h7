@@ -632,7 +632,8 @@ static uint8_t USBD_CDCVND_Setup(USBD_HandleTypeDef *pdev, USBD_SetupReqTypedef 
     } else if (req->bRequest == VND_CMD_DIGIPOT) {
       static uint8_t status[BMI30_DIGIPOT_STATUS_SIZE] __attribute__((section(".ram_d2"), aligned(32)));
       if (bmi30_board_revision() == BMI30_BOARD_V11) {
-        if (req->bmRequest == 0xC0u && req->wIndex == 0u && req->wValue == 0u && req->wLength == sizeof(status)) {
+        if (req->bmRequest == 0xC0u && req->wIndex == 0u && req->wValue <= 1u && req->wLength == sizeof(status)) {
+          /* wValue=1 probes phase-safe POT1. Older firmware stalls this IN. */
           bmi30_digipot_status(status);
           USBD_CtlSendData(pdev, status, sizeof(status));
           return (uint8_t)USBD_OK;

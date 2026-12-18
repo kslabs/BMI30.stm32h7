@@ -1,10 +1,10 @@
 {
   "format": "bmi30-stm32-offline-build-v1",
-  "version": "1.2.65-leader",
-  "git_hash": "leader",
+  "version": "1.2.66-agc",
+  "git_hash": "agc",
   "cube_h7_version": "1.12.1",
   "compiler_required_fragment": "GNU Tools for STM32 13.3.rel1.20240926-1715) 13.3.1 20240614",
-  "artifact_name": "BMI30-STM32-1.2.65-leader",
+  "artifact_name": "BMI30-STM32-1.2.66-agc",
   "source_count": 66,
   "source_order": "Exact original r5 map LOAD order, retained by verified r9 compile-results",
   "sources": [
@@ -28,7 +28,7 @@
       "name": "USB_DEVICE/App/usb_vendor_app.c",
       "root": "project",
       "path": "USB_DEVICE/App/usb_vendor_app.c",
-      "sha256": "dbca9dc5b14a472c6e291090e3b1670ed6f62f48b8a9f22c4e15b899d95bcd99",
+      "sha256": "555300ec82c06d9f6655a0c580f7d87bf1257199004f13f74fda1254e857bf49",
       "language": "c",
       "extra_flags": [
         "-Werror=implicit-function-declaration"
@@ -38,7 +38,7 @@
       "name": "USB_DEVICE/App/usbd_cdc_custom.c",
       "root": "project",
       "path": "USB_DEVICE/App/usbd_cdc_custom.c",
-      "sha256": "f0e1cee31796846f60fc7e733f312a7c5c3e2d83f0b2a1f6d37a34c8dc962a36",
+      "sha256": "72b146ac8680457c8ad3658e7330345048eba91801d0995468e8fd7f48938bf4",
       "language": "c",
       "extra_flags": []
     },
@@ -374,7 +374,7 @@
       "name": "Core/Src/adc_stream.c",
       "root": "project",
       "path": "Core/Src/adc_stream.c",
-      "sha256": "0de2e81244a3249ed3d8ca2165dbebe10f9a080dbc71f718e6d8321e69f8fcc9",
+      "sha256": "91ec9c1d803bd174a21dcfb05c1de84d5c386dce21b161c87a93b0064be44f56",
       "language": "c",
       "extra_flags": [
         "-Werror=implicit-function-declaration"
@@ -384,7 +384,7 @@
       "name": "Core/Src/main.c",
       "root": "project",
       "path": "Core/Src/main.c",
-      "sha256": "7d7215cfebc50e12938c745026f828a1c78d658708bab239baa979394047a135",
+      "sha256": "5733067b56227803a64cdc5e08ca7f6fecb54adc49fba2fe513ae5041868d576",
       "language": "c",
       "extra_flags": []
     },
@@ -555,7 +555,7 @@
     "-DUSE_PWR_LDO_SUPPLY",
     "-DUSE_HAL_DRIVER",
     "-DSTM32H723xx",
-    "-DGIT_HASH=\"leader\"",
+    "-DGIT_HASH=\"agc\"",
     "-O0",
     "-ffunction-sections",
     "-fdata-sections",
@@ -1397,15 +1397,15 @@
   },
   "frozen_build_header": {
     "path": "review/build_autogen.h",
-    "sha256": "4e6d63e6554431f490d4f8210761305d43fcb0a891c95e651e1e6f65a1c858c0"
+    "sha256": "786adb33579710920e28e9bf4f39828502a1de02737364adce9fbae55a606aba"
   },
   "project_tree_manifest": {
     "path": "review/source-tree-sha256.json",
-    "sha256": "cb2dea15c97aed3f6cbe2fd4942d353c05ec2a9ff3c072527c49edae8e76f52b"
+    "sha256": "90fa4839c6540c60eca4b3a6f213f9c956ca1f846f34dcb4a71c479743ca30ba"
   },
-  "expected_binary_sha256": "c874319659f79037096d750935d937f0af8ddd6f30462c830ccb377fd747a1e3",
+  "expected_binary_sha256": "972a6688e6e2300b76667d4dea1af56c4676923a84c8d68395f49e45b03f462c",
   "source_export_scope": "Complete firmware project source/config/linker closure; excludes historic HostTools/release binaries/logs/gitbundles. Required CubeH7 source and header subset exported separately.",
   "frozen_build_time_standard": "UTC",
-  "based_on": "1.2.64-discovery. Show Leader and Follower on the LCD and console. Keep USB and RS485 protocol codes.",
-  "expected_binary_bytes": 335972
+  "based_on": "1.2.65-leader. Phase-gated, asynchronous POT1 with DMA window and readback.",
+  "expected_binary_bytes": 336968
 }

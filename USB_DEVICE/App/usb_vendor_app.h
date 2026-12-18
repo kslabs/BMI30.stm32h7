@@ -8,6 +8,7 @@ extern "C" {
 /* IRQ-safe physical TX/session revoke for USB reset/suspend/disconnect. */
 void vnd_host_session_revoke(void);
 void vnd_host_session_boot_init(void);
+uint16_t vnd_first_roi_sample(void);
 
 #define VND_CMD_START_STREAM    0x20u
 #define VND_CMD_STOP_STREAM     0x21u

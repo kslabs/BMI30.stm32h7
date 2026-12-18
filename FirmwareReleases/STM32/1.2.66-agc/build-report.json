@@ -1,0 +1,24 @@
+{
+  "version": "1.2.66-agc",
+  "compiler": "arm-none-eabi-gcc.exe (GNU Tools for STM32 13.3.rel1.20240926-1715) 13.3.1 20240614",
+  "source_count": 66,
+  "binary_matches_pinned_release": true,
+  "flash_end_exclusive": "0x8052448",
+  "persistent_sector_in_elf": false,
+  "flashed": false,
+  "files": {
+    "BMI30-STM32-1.2.66-agc.bin": {
+      "sha256": "972a6688e6e2300b76667d4dea1af56c4676923a84c8d68395f49e45b03f462c",
+      "bytes": 336968
+    },
+    "BMI30-STM32-1.2.66-agc.elf": {
+      "sha256": "a64fbdb0b834df1f10ed37043747025b88327605ab9e51c758b53d1e71717203",
+      "bytes": 3227952
+    },
+    "BMI30-STM32-1.2.66-agc.map": {
+      "sha256": "c3d284e1614c88d0f266033a461902ed570689f1d5b9815c7f131f141de6b95e",
+      "bytes": 2418733
+    }
+  },
+  "elf_map_identity_limit": "DWARF and map contain absolute build paths; only BIN is pinned byte-for-byte."
+}

@@ -1,0 +1,11 @@
+{
+  "version": "2026-12-18-183000",
+  "parent_release": "2026-12-17-180100",
+  "parent_archive_sha256": "ed6f37019cee03808261325d2469805a698e0513f61bcbf3b62d6344ae9d57b3",
+  "archive_name": "bmi30_backup_20261218_183000.tar.gz",
+  "archive_sha256": "80ef47832be0eb4629da74603b112f43fdbd3b8da2e0a9b7d1895415fd16be31",
+  "archive_bytes": 4223762,
+  "bundle_id": "2026-12-18-183000-agc",
+  "files": 250,
+  "format": "management-portal-ota"
+}
