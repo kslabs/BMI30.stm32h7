@@ -1,0 +1,81 @@
+{
+  "date": "2026-12-17",
+  "timezone": "Europe/Prague",
+  "begin": "18:07:18",
+  "end": "18:10:48",
+  "samples_per_device": 211,
+  "stable_samples_per_device": 205,
+  "stable_start": "18:07:24",
+  "group_bytes_before_compression": 30916419,
+  "group_bytes_after_compression": 8993439,
+  "reduction_percent": 70.9,
+  "devices": [
+    {
+      "device": "FLW02",
+      "direct_peers": [
+        "FLW11",
+        "FLW12",
+        "LDR01"
+      ],
+      "wifi_six": 211,
+      "bluetooth_six": 211
+    },
+    {
+      "device": "FLW10",
+      "direct_peers": [
+        "FLW13",
+        "FLW14",
+        "LDR01"
+      ],
+      "wifi_six": 211,
+      "bluetooth_six": 211
+    },
+    {
+      "device": "FLW11",
+      "direct_peers": [
+        "FLW02"
+      ],
+      "wifi_six": 211,
+      "bluetooth_six": 210
+    },
+    {
+      "device": "FLW12",
+      "direct_peers": [
+        "FLW02"
+      ],
+      "wifi_six": 211,
+      "bluetooth_six": 211
+    },
+    {
+      "device": "FLW13",
+      "direct_peers": [
+        "FLW10"
+      ],
+      "wifi_six": 211,
+      "bluetooth_six": 211
+    },
+    {
+      "device": "FLW14",
+      "direct_peers": [
+        "FLW10"
+      ],
+      "wifi_six": 211,
+      "bluetooth_six": 211
+    },
+    {
+      "device": "LDR01",
+      "direct_peers": [
+        "FLW02",
+        "FLW10"
+      ],
+      "wifi_six": 211,
+      "bluetooth_six": 207
+    }
+  ],
+  "service": "2026-12-17-bt3",
+  "modules_sha256": {
+    "bluetooth_transport.py": "29fd8ef7e8895f9557df5a99e73786ddbb25544d63410c4844790b62bc71e87c",
+    "bluez_service.py": "5b2c821a8e98a3051a0bad1bebb2e650cfaa2e3042dad641cb76b84ff017a9fb",
+    "group.py": "96aaa00df868921bfaf81c5684336980043b4615c7560cf3acddecb91fd8e373"
+  }
+}

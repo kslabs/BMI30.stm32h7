@@ -1,0 +1,7 @@
+    #digital-pot[hidden],#digital-pot [hidden]{display:none}
+    #digital-pot .pot-channels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:12px 24px}
+    #digital-pot .sound-volume{width:100%;min-width:0;grid-template-columns:auto minmax(64px,1fr) auto}
+    #digital-pot .sound-volume-label{white-space:normal}
+    #digital-pot .sound-volume-output{min-width:5.5em}
+    #digital-pot .pot-channels small{display:block;color:var(--muted)}
+    #digital-pot [data-pot-status]:empty{display:none}

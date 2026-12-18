@@ -1,0 +1,11 @@
+{
+  "version": "2026-12-17-180100",
+  "parent_release": "2026-12-17-173000",
+  "parent_archive_sha256": "0acac9408a06104619f2eca83eb649134725cf5771959b0ac2de2951fb2539b2",
+  "archive_name": "bmi30_backup_20261217_180100.tar.gz",
+  "archive_sha256": "ed6f37019cee03808261325d2469805a698e0513f61bcbf3b62d6344ae9d57b3",
+  "archive_bytes": 4222236,
+  "bundle_id": "2026-12-17-180100-bluetooth-links",
+  "files": 250,
+  "format": "management-portal-ota"
+}

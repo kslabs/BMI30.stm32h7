@@ -1,10 +1,10 @@
 {
   "format": "bmi30-stm32-offline-build-v1",
-  "version": "1.2.64-discovery",
-  "git_hash": "discovery",
+  "version": "1.2.65-leader",
+  "git_hash": "leader",
   "cube_h7_version": "1.12.1",
   "compiler_required_fragment": "GNU Tools for STM32 13.3.rel1.20240926-1715) 13.3.1 20240614",
-  "artifact_name": "BMI30-STM32-1.2.64-discovery",
+  "artifact_name": "BMI30-STM32-1.2.65-leader",
   "source_count": 66,
   "source_order": "Exact original r5 map LOAD order, retained by verified r9 compile-results",
   "sources": [
@@ -28,7 +28,7 @@
       "name": "USB_DEVICE/App/usb_vendor_app.c",
       "root": "project",
       "path": "USB_DEVICE/App/usb_vendor_app.c",
-      "sha256": "8bd74407a4f2efd0da1eca77d19065435e3f8f3e1df88629609a42f4eb86c3df",
+      "sha256": "dbca9dc5b14a472c6e291090e3b1670ed6f62f48b8a9f22c4e15b899d95bcd99",
       "language": "c",
       "extra_flags": [
         "-Werror=implicit-function-declaration"
@@ -384,7 +384,7 @@
       "name": "Core/Src/main.c",
       "root": "project",
       "path": "Core/Src/main.c",
-      "sha256": "56e010a3d7a226806b1df96a77ce04d5fbe0e0a83884a350121988b8427f6c8a",
+      "sha256": "7d7215cfebc50e12938c745026f828a1c78d658708bab239baa979394047a135",
       "language": "c",
       "extra_flags": []
     },
@@ -555,7 +555,7 @@
     "-DUSE_PWR_LDO_SUPPLY",
     "-DUSE_HAL_DRIVER",
     "-DSTM32H723xx",
-    "-DGIT_HASH=\"discovery\"",
+    "-DGIT_HASH=\"leader\"",
     "-O0",
     "-ffunction-sections",
     "-fdata-sections",
@@ -1397,15 +1397,15 @@
   },
   "frozen_build_header": {
     "path": "review/build_autogen.h",
-    "sha256": "8920438c7619640b4b80c0f2669056eae8898ae168a6daaf306abf0c3db64e45"
+    "sha256": "4e6d63e6554431f490d4f8210761305d43fcb0a891c95e651e1e6f65a1c858c0"
   },
   "project_tree_manifest": {
     "path": "review/source-tree-sha256.json",
-    "sha256": "5633c854b77549bc66fc91b09448d55333d7ab0b981fbef79b75a0d77a8178a9"
+    "sha256": "cb2dea15c97aed3f6cbe2fd4942d353c05ec2a9ff3c072527c49edae8e76f52b"
   },
-  "expected_binary_sha256": "71c33057dab778b18e9fd9115ecd2f878fb8e3c308723aa0ecf51241a6d5aa68",
+  "expected_binary_sha256": "c874319659f79037096d750935d937f0af8ddd6f30462c830ccb377fd747a1e3",
   "source_export_scope": "Complete firmware project source/config/linker closure; excludes historic HostTools/release binaries/logs/gitbundles. Required CubeH7 source and header subset exported separately.",
   "frozen_build_time_standard": "UTC",
-  "based_on": "1.2.63-digipot. Discover an unnumbered STM32 by UID and IPv4 in polled RS485 slots.",
-  "expected_binary_bytes": 335852
+  "based_on": "1.2.64-discovery. Show Leader and Follower on the LCD and console. Keep USB and RS485 protocol codes.",
+  "expected_binary_bytes": 335972
 }

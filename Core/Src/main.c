@@ -1562,7 +1562,8 @@ static void uart1_raw_print_sync_state(void)
   uart1_raw_write_str(" display=");
   uart1_raw_write_u32_dec(lcd.display_mode);
   uart1_raw_write_str(" char=");
-  uart1_raw_putc((char)lcd.display_char);
+  uart1_raw_putc(lcd.display_mode == VND_SYNC_MODE_MASTER ? 'L' :
+                 lcd.display_mode == VND_SYNC_MODE_SLAVE ? 'F' : 'O');
   uart1_raw_write_str(" node=");
   uart1_raw_write_u32_dec(lcd.node_id);
   uart1_raw_write_str(" id_assigned=");
@@ -2845,7 +2846,7 @@ static void __attribute__((optimize("O2"))) rs485_sync_on_packet_received(uint8_
   if (vnd_sync_mode_public == VND_SYNC_MODE_SLAVE) {
     uint32_t buf_slot = (uint32_t)(s_next_ring_index & (FIFO_FRAMES - 1u));
 
-    sync_phase_diag_role = 'S';
+    sync_phase_diag_role = 'F';
     sync_phase_diag_sample = (uint16_t)sample_idx;
     sync_phase_diag_samples = (uint16_t)active_samples;
     sync_phase_diag_ticks = sync_tim15_cnt_at_pd5;
@@ -10653,8 +10654,8 @@ main_loop_second_half:
           printf("OPTH 0..600  - set optic hold time in deciseconds\r\n");
           printf("OPTSRC 0..31|255 - system LED optic source ID; 255 disables\r\n");
           printf("LEDEVT 0..15 - bench: show pattern for 1600ms (0 cancels)\r\n");
-          printf("ROLE MASTER  - rejected; MASTER requires host Unix timestamp\r\n");
-          printf("ROLE SLAVE   - force slave role (host-forced)\r\n");
+          printf("ROLE LEADER   - rejected; Leader requires host Unix timestamp\r\n");
+          printf("ROLE FOLLOWER - force Follower role (host-forced)\r\n");
           printf("ROLE AUTO    - release host-forced, return to auto\r\n");
           printf("EVT          - EVT1 queue/send diagnostics\r\n");
           printf("VND          - Vendor stream/CRC diagnostics\r\n");
@@ -11101,8 +11102,8 @@ main_loop_second_half:
           printf("\r\n=== RS485 STATUS ===\r\n");
           printf("mode        : %u (%s)\r\n",
             (unsigned)vnd_sync_mode_public,
-            (vnd_sync_mode_public == VND_SYNC_MODE_MASTER) ? "MASTER" :
-            (vnd_sync_mode_public == VND_SYNC_MODE_SLAVE)  ? "SLAVE"  : "OFF");
+            (vnd_sync_mode_public == VND_SYNC_MODE_MASTER) ? "Leader" :
+            (vnd_sync_mode_public == VND_SYNC_MODE_SLAVE)  ? "Follower" : "OFF");
           printf("host_forced : %u\r\n", (unsigned)vnd_sync_is_mode_host_forced());
           printf("node_id     : %u\r\n", (unsigned)rs485_local_node_id);
           printf("node_assign : %u last=%u->%u apply=%lu\r\n",
@@ -11110,13 +11111,13 @@ main_loop_second_half:
             (unsigned)rs485_status_assign_last_from_id,
             (unsigned)rs485_status_assign_last_to_id,
             (unsigned long)rs485_status_assign_apply_count);
-          printf("slave_count : %u\r\n", (unsigned)rs485_slave_count_estimate);
+          printf("follower_count : %u\r\n", (unsigned)rs485_slave_count_estimate);
           printf("next_slot   : %u\r\n", (unsigned)next_slot);
           printf("status_byte : 0x%02X\r\n", (unsigned)rs485_status_build_local_byte());
           printf("status_word : 0x%02X 0x%02X\r\n",
             (unsigned)rs485_status_build_local_byte(),
             (unsigned)rs485_status_build_local_second_byte(rs485_status_master_selector));
-          printf("master_word : 0x%02X 0x%02X sel=%u\r\n",
+          printf("leader_word : 0x%02X 0x%02X sel=%u\r\n",
             (unsigned)rs485_status_master_first,
             (unsigned)rs485_status_master_second,
             (unsigned)rs485_status_master_selector);
@@ -11223,18 +11224,18 @@ main_loop_second_half:
         } else if(strncmp(uart1_cmd_buf, "ROLE", 4) == 0){
           char *arg = uart1_cmd_buf + 4;
           while(*arg == ' ') arg++;
-          if(strncmp(arg, "MASTER", 6) == 0){
-            printf("[UART] ROLE MASTER rejected: use host SET_SYNC_MODE with Unix timestamp\r\n");
-          } else if(strncmp(arg, "SLAVE", 5) == 0){
+          if(strncmp(arg, "LEADER", 6) == 0 || strncmp(arg, "MASTER", 6) == 0){
+            printf("[UART] ROLE LEADER rejected: use host SET_SYNC_MODE with Unix timestamp\r\n");
+          } else if(strncmp(arg, "FOLLOWER", 8) == 0 || strncmp(arg, "SLAVE", 5) == 0){
             extern void vnd_sync_apply_mode_forced(uint8_t mode);
             vnd_sync_apply_mode_forced(VND_SYNC_MODE_SLAVE);
-            printf("[UART] ROLE forced -> SLAVE\r\n");
+            printf("[UART] ROLE forced -> Follower\r\n");
           } else if(strncmp(arg, "AUTO", 4) == 0){
             extern void vnd_sync_release_host_forced(void);
             vnd_sync_release_host_forced();
             printf("[UART] ROLE -> AUTO (host-forced released)\r\n");
           } else {
-            printf("[UART] ROLE usage: ROLE MASTER | ROLE SLAVE | ROLE AUTO\r\n");
+            printf("[UART] ROLE usage: ROLE LEADER | ROLE FOLLOWER | ROLE AUTO\r\n");
           }
         } else {
           printf("[UART] Unknown command: '%s'\r\n", uart1_cmd_buf);
@@ -12804,10 +12805,10 @@ static void lcd_role_overlay_make_text(char out[4])
 
   vnd_get_lcd_sync_snapshot(&snap);
   if (snap.raw_mode == VND_SYNC_MODE_SLAVE) {
-    out[0] = 'S';
+    out[0] = 'F';
     value = (uint8_t)(snap.node_id & 0x1Fu);
   } else if (snap.raw_mode == VND_SYNC_MODE_MASTER) {
-    out[0] = 'M';
+    out[0] = 'L';
     value = (uint8_t)(snap.node_id & 0x1Fu);
   } else {
     out[0] = 'O';
@@ -12816,7 +12817,7 @@ static void lcd_role_overlay_make_text(char out[4])
   if (((snap.raw_mode == VND_SYNC_MODE_SLAVE) ||
        (snap.raw_mode == VND_SYNC_MODE_MASTER)) &&
       (snap.node_id_assigned == 0u)) {
-    /* Assignment is a separate state; numeric ID 0 is a public M00/S00. */
+    /* Assignment is a separate state; numeric ID 0 is a public L00/F00. */
     out[1] = '-';
     out[2] = '-';
   } else if (snap.raw_mode == VND_SYNC_MODE_OFF) {
@@ -12945,6 +12946,7 @@ void vnd_get_lcd_sync_snapshot(vnd_lcd_sync_snapshot_t *out)
   uint8_t sync_ok_visual = 0u;
   uint8_t sync_ok_sample = 0u;
   uint16_t color = RED;
+  /* Keep the USB snapshot compatible with existing hosts. LCD text is L/F. */
   char display_char = 'M';
 
   if (out == NULL) {
@@ -12971,7 +12973,7 @@ void vnd_get_lcd_sync_snapshot(vnd_lcd_sync_snapshot_t *out)
 
   if (!sync_signal_alive) {
     /* Loss of SYNC is a link state, not a role change. Keep the RPI-assigned
-       MASTER/SLAVE/OFF role on LCD; a slave without sync remains Sxx/S-- and
+       Leader/Follower/off role on LCD; a Follower without sync remains Fxx/F-- and
        must never be presented as a second master. */
     display_mode = vnd_sync_mode_public;
     sync_color_locked = 0u;
@@ -13245,7 +13247,8 @@ void DrawUSBStatus(void){
          lcd_sync_prev_display_value != sync_snapshot.display_value ||
          lcd_sync_prev_color != sync_snapshot.display_rgb565){
         LCD_ShowString_Size(132, 0, count_buf, 16, sync_snapshot.display_rgb565, BLACK);
-        char buf[2] = {(char)sync_snapshot.display_char, 0};
+        char buf[2] = {sync_snapshot.display_mode == VND_SYNC_MODE_MASTER ? 'L' :
+                       sync_snapshot.display_mode == VND_SYNC_MODE_SLAVE ? 'F' : 'O', 0};
         LCD_ShowString_Size(124, 0, buf, 16, sync_snapshot.display_rgb565, BLACK);
         lcd_sync_prev_mode = sync_snapshot.display_mode;
         lcd_sync_prev_display_value = sync_snapshot.display_value;

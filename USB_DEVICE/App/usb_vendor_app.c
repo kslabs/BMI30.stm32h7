@@ -3337,8 +3337,8 @@ static void vnd_uart_stream_stats(uint32_t now_ms)
     uint32_t force_idle_age = 0xFFFFFFFFu;
     (void)vnd_tick_age_ms(now_ms, dbg_tx_force_idle_last_ms, &force_idle_age);
     uint16_t in_total_len = USBD_VND_InTotalLength();
-    char role = (vnd_sync_mode_public == VND_SYNC_MODE_MASTER) ? 'M' :
-                (vnd_sync_mode_public == VND_SYNC_MODE_SLAVE) ? 'S' : 'O';
+    char role = (vnd_sync_mode_public == VND_SYNC_MODE_MASTER) ? 'L' :
+                (vnd_sync_mode_public == VND_SYNC_MODE_SLAVE) ? 'F' : 'O';
 
     printf("[USBSTAT] t=%lu role=%c stream=%u mode=%u async=%u ch=%u dt=%lu task=%lu(+%lu) gap=%lu/%lu/%lu hb=%lu(+%lu) hbage=%lu sof=%lu loop=%lu ep=%u ll=%u infl=%u pendB=%u err=%lu kick=%u meta=%u q=%u last=%lu frame=%lu txage=%lu len=%u tl=%u din=%lu(+%lu) unst=%lu/%lu rxage=%lu rx=%lu txcplt=%lu(+%lu) A=%lu(+%lu) B=%lu(+%lu) wr=%lu(+%lu) rd=%lu(+%lu) avg=%lu/%lu/%lu(+%lu/%lu/%lu)\r\n",
            (unsigned long)now_ms,
@@ -8706,7 +8706,7 @@ void USBD_VND_DataReceived(const uint8_t *data, uint32_t len)
                             ? rs485_role_assign_master_from_host(assigned_unix_ms)
                             : rs485_role_assign_slave_from_host(assigned_unix_ms);
                         const char *role_name = (mode == VND_SYNC_MODE_MASTER)
-                            ? "MASTER" : "SLAVE";
+                            ? "Leader" : "Follower";
                         if(accepted != 0u) {
                             printf("[CMD_IND] SET_SYNC_MODE %s unix_ms=%llu\r\n",
                                    role_name,

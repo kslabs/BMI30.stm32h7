@@ -1748,11 +1748,149 @@
     {
       "release": "RaspberryPi/2026-12-12-142000",
       "date": "2026-12-12",
-      "tier": "current",
+      "tier": "rollback",
       "files": 2,
       "path": "FirmwareReleases/RaspberryPi/2026-12-12-142000",
       "sha256": "6a36a886da9c801c5d8e20ba46b86b451209b394e4c55d8dda746b85017359e8",
       "qualification": "FirmwareReleases/RaspberryPi/2026-12-12-142000/release.json"
+    },
+    {
+      "release": "RaspberryPi/2026-12-16-145100",
+      "date": "2026-12-16",
+      "tier": "rollback",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-16-145100",
+      "sha256": "a8a10684f162dd812620d8be3f73e1d82fd6d1b5271580dc438009646317306f",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-16-145100/release.json"
+    },
+    {
+      "release": "RaspberryPi/2026-12-17-103000",
+      "date": "2026-12-17",
+      "tier": "rollback",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-17-103000",
+      "sha256": "84b84f4ca1167cf3058badc6f89dd9bbd6ae1dcc057ec61878ce26ab215c4e7b",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-17-103000/release.json"
+    },
+    {
+      "release": "RaspberryPi/2026-12-17-105100",
+      "date": "2026-12-17",
+      "tier": "rollback",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-17-105100",
+      "sha256": "ab100a26c6453eda47a31c33ce96401aea571c2f96dacaf130a6a3c40642ae31",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-17-105100/release.json"
+    },
+    {
+      "release": "RaspberryPi/2026-12-17-110800",
+      "date": "2026-12-17",
+      "tier": "rollback",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-17-110800",
+      "sha256": "f73d8dab84d218a0e7686f9828f82325bc2c0ad31df75fba0af05b7a52e02a7a",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-17-110800/release.json"
+    },
+    {
+      "release": "RaspberryPi/2026-12-17-113100",
+      "date": "2026-12-17",
+      "tier": "rollback",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-17-113100",
+      "sha256": "dc2599ea6ba6a7b8cc651808a7fec720bf7424b018c3106be254bc0fafc61008",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-17-113100/release.json"
+    },
+    {
+      "release": "RaspberryPi/2026-12-17-120500",
+      "date": "2026-12-17",
+      "tier": "rollback",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-17-120500",
+      "sha256": "c879d8abf95fde654b543bd13d1ac96ec1d39d5b7bd7a7d7608d5d5dd00dee9d",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-17-120500/release.json"
+    },
+    {
+      "release": "RaspberryPi/2026-12-17-130300",
+      "date": "2026-12-17",
+      "tier": "rollback",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-17-130300",
+      "sha256": "3c9470a055d083af766605f2b86acb2c7c6e83428327d549f3e64ce56f5b8aea",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-17-130300/release.json"
+    },
+    {
+      "release": "RaspberryPi/2026-12-17-133200",
+      "date": "2026-12-17",
+      "tier": "rollback",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-17-133200",
+      "sha256": "92049081718a7ea7e609505af63cb5d14f40f8811957ddbc73985a3576c872bc",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-17-133200/release.json"
+    },
+    {
+      "release": "RaspberryPi/2026-12-17-140200",
+      "date": "2026-12-17",
+      "tier": "rollback",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-17-140200",
+      "sha256": "27724a7bf8d4d76ce338693645cc518cd2dfbb0930d72ddbfe2eb848d2f5dced",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-17-140200/release.json"
+    },
+    {
+      "release": "RaspberryPi/2026-12-17-164600",
+      "date": "2026-12-17",
+      "tier": "rollback",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-17-164600",
+      "sha256": "aeaeb6942f03fc4638676a4074fc2788925b03add994cfe02dcd291c2d429207",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-17-164600/release.json"
+    },
+    {
+      "release": "RaspberryPi/2026-12-17-170800",
+      "date": "2026-12-17",
+      "tier": "rollback",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-17-170800",
+      "sha256": "fe981171ed9ae1df8870c2f8b3dace95119a043789745cd28465fdc1c236fc2a",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-17-170800/release.json"
+    },
+    {
+      "release": "RaspberryPi/2026-12-17-171600",
+      "date": "2026-12-17",
+      "tier": "rollback",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-17-171600",
+      "sha256": "10af82e036179b904f45e75f2f33dd717ea1c5c43a2a3de51ffb3945ed0492ca",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-17-171600/release.json"
+    },
+    {
+      "release": "RaspberryPi/2026-12-17-173000",
+      "date": "2026-12-17",
+      "tier": "rollback",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-17-173000",
+      "sha256": "0acac9408a06104619f2eca83eb649134725cf5771959b0ac2de2951fb2539b2",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-17-173000/release.json"
+    },
+    {
+      "release": "RaspberryPi/2026-12-17-180100",
+      "date": "2026-12-17",
+      "tier": "current",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-17-180100",
+      "sha256": "ed6f37019cee03808261325d2469805a698e0513f61bcbf3b62d6344ae9d57b3",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-17-180100/release.json",
+      "tag": "rollback/raspberry-2026-12-17-180100"
+    },
+    {
+      "release": "Publication/2026-12-18-110000",
+      "date": "2026-12-18",
+      "tier": "current",
+      "component": "bmi30-system",
+      "files": 7,
+      "path": "archives/rollback-releases/Publication/2026-12-18-110000",
+      "sha256": "636aeb915d43e66be0ad16010fc1e72d3545f1c13811f0e813e9e70224968878",
+      "qualification": "FirmwareReleases/Publication/2026-12-18-110000/release.json",
+      "tag": "rollback/system-2026-12-18-110000"
     },
     {
       "release": "STM32/1.2.44",
@@ -1875,12 +2013,23 @@
     {
       "release": "STM32/1.2.64-discovery",
       "date": "2026-12-11",
-      "tier": "current",
+      "tier": "rollback",
       "files": 7,
       "path": "FirmwareReleases/STM32/1.2.64-discovery",
       "sha256": "71c33057dab778b18e9fd9115ecd2f878fb8e3c308723aa0ecf51241a6d5aa68",
       "predecessor": "STM32/1.2.63-digipot",
       "qualification": "FirmwareReleases/STM32/1.2.64-discovery/README_RU.md"
+    },
+    {
+      "release": "STM32/1.2.65-leader",
+      "date": "2026-12-16",
+      "tier": "current",
+      "files": 7,
+      "path": "FirmwareReleases/STM32/1.2.65-leader",
+      "sha256": "c874319659f79037096d750935d937f0af8ddd6f30462c830ccb377fd747a1e3",
+      "predecessor": "STM32/1.2.64-discovery",
+      "qualification": "FirmwareReleases/STM32/1.2.65-leader/README_RU.md",
+      "tag": "rollback/stm32-1.2.65-leader"
     },
     {
       "release": "UniversalUSB/2026-11-05-202952",

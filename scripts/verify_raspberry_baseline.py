@@ -6,14 +6,15 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import re
+import runpy
 import shlex
 import tarfile
 
 
-VERSION = "2026-12-12-142000"
-BUNDLE_ID = VERSION + "-network-priority"
-ARCHIVE_NAME = "bmi30_backup_20261212_142000.tar.gz"
-ARCHIVE_SHA256 = "6a36a886da9c801c5d8e20ba46b86b451209b394e4c55d8dda746b85017359e8"
+VERSION = "2026-12-17-180100"
+BUNDLE_ID = VERSION + "-bluetooth-links"
+ARCHIVE_NAME = "bmi30_backup_20261217_180100.tar.gz"
+ARCHIVE_SHA256 = "ed6f37019cee03808261325d2469805a698e0513f61bcbf3b62d6344ae9d57b3"
 MEMBER_COUNT = 250
 SUM_COUNT = 235
 DOCUMENTS = "/home/techaid/Documents/"
@@ -119,6 +120,13 @@ def verify(root: Path) -> dict[str, object]:
     require(active.get("BMI30_SPLIT_BUNDLE_ID") == BUNDLE_ID, "Outer active bundle differs from baseline")
     require(manifest.get("BMI30_BUNDLE_ID") == BUNDLE_ID, "Bundle manifest ID differs from baseline")
     release = parse_env(expected["host/bmi30_firmware_release.env"])
+    require(expected["host/bmi30_firmware_release.env"] == expected[prefix + "project/host/bmi30_firmware_release.env"],
+            "Active and bundled release markers differ")
+    for key, digest in release.items():
+        if key.endswith("_SHA256"):
+            target = release.get(key.removesuffix("_SHA256") + "_PATH", "")
+            require(target.startswith(ACTIVE_PROJECT), f"Invalid release path for {key}")
+            require(sums.get("project/" + target[len(ACTIVE_PROJECT):]) == digest, f"Stale component hash for {key}")
     require(release.get("BMI30_FIRMWARE_VERSION") == VERSION and release.get("BMI30_FIRMWARE_BUNDLE_ID") == BUNDLE_ID,
             "Firmware release differs from baseline")
     references = {
@@ -142,8 +150,11 @@ def verify(root: Path) -> dict[str, object]:
     # This inherited nested pointer is part of the exact published release.
     # The outer selection and bundle manifest above remain authoritative.
     nested = parse_env(expected[bundle_relative + "/project/host/bmi30_split_active_version.env"])
+    service_check = Path(__file__).resolve().parents[1] / "Runtime/RaspberryPi/system_release/verify_set.py"
+    services = runpy.run_path(str(service_check))["check"](root, VERSION, ARCHIVE_SHA256)
     return {
         "ok": True,
+        "system_services": services,
         "version": VERSION,
         "archive_sha256": ARCHIVE_SHA256,
         "regular_files_verified": len(expected),
