@@ -27,6 +27,36 @@ def valid_position(value):
 
 ANTENNAS = ("upper", "lower")  # detector order. Wiper order is reversed.
 MAX_TARGET = (1 << 53) - 1  # exact integers in the browser
+DEFAULT_PERIOD_S = 2
+DEADBAND_PERCENT = 5
+
+
+def valid_period(value):
+    return type(value) is int and 1 <= value <= 60
+
+
+class MeanCycle:
+    """One antenna at a constant gain. Settle for half a period, then average."""
+    def __init__(self, now):
+        self.start = self.last = now
+        self.total = 0.0
+        self.count = 0
+
+    def observe(self, now, period, level):
+        if now - self.last > min(period / 2, 1.0):
+            # Do not finish an old window when detector results resume.
+            self.start = now
+            self.total = 0.0
+            self.count = 0
+        self.last = now
+        elapsed = now - self.start
+        if elapsed < period / 2:
+            return None
+        self.total += level
+        self.count += 1
+        if elapsed < period:
+            return None
+        return self.total / self.count, self.count
 
 
 def gain(code):
@@ -63,6 +93,8 @@ def load_settings(path):
         targets = board.get("targets", {})
         if not isinstance(targets, dict) or any(k not in ANTENNAS or not valid_target(v) for k,v in targets.items()):
             raise ValueError("Invalid AGC target")
+        if not valid_period(board.get("period_s", DEFAULT_PERIOD_S)):
+            raise ValueError("Invalid AGC period")
         # Previous releases saved a placeholder checkbox. Never arm it on upgrade.
         if len(targets) != 2:
             board["auto_requested"] = False
@@ -97,8 +129,9 @@ def save_settings(path, obj):
 
 
 class DigitalPot:
-    def __init__(self, scope, config_path, *, start=True):
+    def __init__(self, scope, config_path, *, start=True, clock=time.monotonic):
         self.scope = scope
+        self.clock = clock
         self.config_path = Path(config_path)
         self.lock = threading.Lock()
         self.stop = threading.Event()
@@ -122,11 +155,23 @@ class DigitalPot:
             self.phase_safe = None
             self.values = None
             self.targets = {}
+            self.period_s = DEFAULT_PERIOD_S
             self.enabled = False
             self.failed = None
-            self.pending = {}
-            self.samples = {}
-            self.last_seq = {}
+            self._clear_windows()
+
+    def _generation(self):
+        return (getattr(self.scope, "_rt_det_worker_generation", None),
+                getattr(getattr(self.scope, "_rpi_averaging", None), "epoch", None))
+
+    def _clear_windows(self):
+        # Caller holds data_lock. A new gain or detector generation invalidates
+        # both incomplete measurements and corrections still waiting for USB.
+        self.generation = self._generation()
+        self.pending = {}
+        self.cycles = {}
+        self.samples = {}
+        self.last_seq = {}
 
     def _session(self):
         stream = getattr(self.scope, "stream", None)
@@ -228,41 +273,57 @@ class DigitalPot:
         with self.data_lock:
             self.values = values
             self.targets = dict(board.get("targets", {}))
+            self.period_s = board.get("period_s", DEFAULT_PERIOD_S)
             self.enabled = bool(board.get("auto_requested") and self.phase_safe and len(self.targets) == 2)
             self.failed = None
-            self.pending.clear()
-            self.samples.clear()
+            self._clear_windows()
 
     def observe(self, channel, level, sequence):
-        """One new detector result, in native product units before mean/P95."""
+        """Consume once per detector result. The detector's P95 stays independent."""
         name = ANTENNAS[channel]
         session = usb_session(getattr(self.scope, "stream", None))
         with self.data_lock:
             if session is None or session != self.session or self.values is None:
                 return
+            if self.generation != self._generation():
+                self._clear_windows()
             if sequence is not None and self.last_seq.get(name) == sequence:
                 return
             self.last_seq[name] = sequence
-            self.pending.pop(name, None)
             if level is None or not math.isfinite(level) or level <= 0:
-                self.samples.pop(name, None)
+                if not self.enabled:
+                    self.samples.pop(name, None)
                 return
             wiper = 1 - channel
             code = self.values[wiper]
             k = gain(code)
-            normalized = level / k
-            if not math.isfinite(normalized):
+            if not math.isfinite(level / k):
                 self.samples.pop(name, None)
                 return
-            self.samples[name] = (normalized, k)
             if not self.enabled or self.failed:
+                self.samples[name] = (level, k, 1)
                 return
+            now = self.clock()
+            if name in self.pending:
+                return
+            cycle = self.cycles.get(name)
+            if cycle is None:
+                self.cycles[name] = MeanCycle(now)
+                return
+            result = cycle.observe(now, self.period_s, level)
+            if result is None:
+                return
+            mean, count = result
+            self.cycles[name] = MeanCycle(now)
+            if count < 2 or not math.isfinite(mean / k):
+                return
+            self.samples[name] = (mean, k, count)
             target = self.targets[name]
-            step = int(level > target) - int(level < target)
+            # A larger wiper code reduces gain. Both band edges are inclusive.
+            step = int(mean * 100 > target * (100 + DEADBAND_PERCENT))
+            step -= int(mean * 100 < target * (100 - DEADBAND_PERCENT))
             if step and valid_position(code + step):
-                # If USB falls behind, keep only the latest observation per
-                # antenna. Never replay accumulated old corrections.
-                self.pending[name] = (session, wiper, code, code + step)
+                self.pending[name] = (session, wiper, code, code + step, now + self.period_s / 2)
                 self.wake.set()
 
     def snapshot(self):
@@ -272,9 +333,14 @@ class DigitalPot:
                 return {}
             result = {}
             for channel, name in enumerate(ANTENNAS):
-                k = gain(self.values[1-channel]) if self.values is not None else None
-                level, k = self.samples.get(name, (None, k))
-                result[name] = dict(target=self.targets.get(name), input_level=level, gain=k)
+                code = self.values[1-channel] if self.values is not None else None
+                k = gain(code) if code is not None else None
+                level, k, count = self.samples.get(name, (None, k, 0))
+                result[name] = dict(target=self.targets.get(name), gain=k,
+                                    input_level=level / k if level is not None else None,
+                                    mean=level if count > 1 else None, sample_count=count,
+                                    confirmed_code=code, period_s=self.period_s,
+                                    auto_active=bool(self.enabled and not self.failed))
             return result
 
     def _step(self, name):
@@ -283,8 +349,10 @@ class DigitalPot:
                 request = self.pending.pop(name, None)
                 if request is None or not self.enabled or self.failed:
                     return
-                session, wiper, old, new = request
-                if session != self.session or self.values[wiper] != old:
+                session, wiper, old, new, expires = request
+                if (session != self.session or self.values[wiper] != old or
+                        self.clock() >= expires or self.generation != self._generation()):
+                    self.cycles.pop(name, None)
                     return
                 before = self.values
             try:
@@ -294,7 +362,9 @@ class DigitalPot:
                 self._check(stream, session)
                 with self.data_lock:
                     self.values = after
-                    # A result arriving during this write saw the previous K.
+                    # Measure the next period from successful readback, not
+                    # from the earlier decision or the previous display poll.
+                    self.cycles[name] = MeanCycle(self.clock())
                     self.pending.pop(name, None)
             except Exception as exc:
                 # A timed-out OUT may have taken effect. Require fresh readback
@@ -302,8 +372,7 @@ class DigitalPot:
                 with self.data_lock:
                     self.failed = str(exc) or "POT1 failed"
                     self.values = None
-                    self.pending.clear()
-                    self.samples.clear()
+                    self._clear_windows()
 
     def _state(self, values=None, saved=None, error=None):
         saved = saved or {}
@@ -314,6 +383,7 @@ class DigitalPot:
                     auto_requested=saved.get("auto_requested", False),
                     auto_active=bool(self.enabled and not self.failed and values is not None),
                     phase_safe=self.phase_safe, targets=saved.get("targets", {}),
+                    period_s=saved.get("period_s", DEFAULT_PERIOD_S),
                     saved_channels=[desired.get("0"), desired.get("1")], restore_error=self.restore_error,
                     minimum=0, maximum=256, stm32_uid96=self.uid, error=error or self.failed)
 
@@ -339,8 +409,7 @@ class DigitalPot:
                 values = self._transaction(stream, session, READ_WIPERS)
                 with self.data_lock:
                     if self.values != values:
-                        self.samples.clear()
-                        self.pending.clear()
+                        self._clear_windows()
                     self.values = values
                 return self._state(values, saved, error=config_error)
         except Exception as exc:
@@ -356,8 +425,9 @@ class DigitalPot:
         target = (set(params) == {"antenna", "target"} and params["antenna"] in ANTENNAS
                   and valid_target(params["target"]))
         toggle = set(params) == {"auto_requested"} and type(params["auto_requested"]) is bool
-        if not (manual or target or toggle):
-            raise ValueError("Expected a wiper position, antenna target, or AGC switch")
+        period = set(params) == {"period_s"} and valid_period(params["period_s"])
+        if not (manual or target or toggle or period):
+            raise ValueError("Expected a wiper position, antenna target, AGC switch or period")
         with self._request():
             stream, session = self._bind()
             if expected_uid is not None and expected_uid != self.uid:
@@ -365,7 +435,7 @@ class DigitalPot:
             settings = load_settings(self.config_path)
             board = settings["boards"].setdefault(self.uid, {"channels": {}, "auto_requested": False})
             previous = json.dumps(board, sort_keys=True)
-            if target and self.failed and board["auto_requested"]:
+            if (target or period) and self.failed and board["auto_requested"]:
                 raise ValueError("Switch AGC off before reconfiguration after a fault")
             if manual and board["auto_requested"]:
                 raise ValueError("Disable AGC before changing gain manually")
@@ -375,6 +445,8 @@ class DigitalPot:
             values = before
             if target:
                 board.setdefault("targets", {})[params["antenna"]] = params["target"]
+            elif period:
+                board["period_s"] = params["period_s"]
             elif toggle:
                 board["auto_requested"] = params["auto_requested"]
                 # Save the starting/held pair only on a user command, never per frame.
@@ -406,8 +478,11 @@ class DigitalPot:
             values = self._transaction(stream, session, READ_WIPERS)
             self.restored = session
             try:
-                for key, value in board.get("channels", {}).items():
-                    values = self._set(stream, session, int(key), value, values)
+                # Active AGC keeps the physical position on a service restart.
+                # Its saved manual starting codes can be many steps away.
+                if not (board.get("auto_requested") and self.phase_safe):
+                    for key, value in board.get("channels", {}).items():
+                        values = self._set(stream, session, int(key), value, values)
             except Exception as exc:
                 self.restore_error = str(exc)
                 raise

@@ -1,6 +1,6 @@
 # BMI30 — текущая исходная база
 
-Для АРУ на PCB 1.1 подготовлены [STM32 1.2.66-agc](FirmwareReleases/STM32/1.2.66-agc/README_RU.md), [Raspberry Pi 2026-12-19-100000](FirmwareReleases/RaspberryPi/2026-12-19-100000/README_RU.md) и [системный комплект 2026-12-19-100100](FirmwareReleases/Publication/2026-12-19-100100/README_RU.md). Уставки верхней и нижней антенн находятся в строке включения АРУ.
+АРУ на PCB 1.1 регулирует усиление по среднему каждой антенны с общим периодом 2 с по умолчанию. Текущие версии — [STM32 1.2.66-agc](FirmwareReleases/STM32/1.2.66-agc/README_RU.md), [Raspberry Pi 2026-12-19-103000](FirmwareReleases/RaspberryPi/2026-12-19-103000/README_RU.md) и [системный комплект 2026-12-19-103100](FirmwareReleases/Publication/2026-12-19-103100/README_RU.md).
 
 Версии до АРУ — [STM32 1.2.65-leader](FirmwareReleases/STM32/1.2.65-leader/), [портал Raspberry Pi 2026-12-17-180100](FirmwareReleases/RaspberryPi/2026-12-17-180100/README_RU.md) и [агент 0.2.8](Runtime/RaspberryPi/agent_transport/README_RU.md). Портал и агент обновляются отдельно. Для STM32 доступен проверенный BIN для записи через ST-LINK.
 

@@ -23,7 +23,7 @@ from urllib.error import HTTPError
 from uuid import uuid4
 
 HERE = Path(__file__).resolve().parent
-PROJECT = HERE.parent / "host/bmi30_split_bundles/2026-12-19-100000-agc/project"
+PROJECT = HERE.parent / "host/bmi30_split_bundles/2026-12-19-103000-agc/project"
 HOST = PROJECT / "host"
 CORE = HOST / "BMI30.001.py.2026-11-06-111748"
 ENGINE = HOST / "BMI30.200.py.2026-11-04-185916"
@@ -95,7 +95,9 @@ class DigitalPotTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, directory)
         self.file = directory / "bmi30_digital_pot.json"
         self.scope = types.SimpleNamespace(stream=Stream())
-        self.service = driver.DigitalPot(self.scope, self.file, start=False)
+        self.now = 0.0
+        self.seq = 0
+        self.service = driver.DigitalPot(self.scope, self.file, start=False, clock=lambda:self.now)
         self.addCleanup(self.service.close)
         self.usb = self.scope.stream
 
@@ -283,46 +285,125 @@ class DigitalPotTests(unittest.TestCase):
         self.assertAlmostEqual(snap["lower"]["input_level"],1500)
         self.assertFalse(self.usb.writes)
 
-    def test_independent_steps_no_average_equal_limit_hold(self):
+    def tick(self, a, b, dt=.25):
+        self.now += dt
+        self.seq += 1
+        self.update(a,b,self.seq)
+
+    def cycle(self, a, b):
+        for _ in range(8):
+            self.tick(a,b)
+
+    def test_settle_arithmetic_mean_and_deadband_edges(self):
+        self.arm()
+        self.tick(999999,999999,0)
+        for _ in range(3):
+            self.tick(999999,999999)
+        # Five results. Last values alone would command the opposite moves.
+        for _ in range(4):
+            self.tick(500,1000)
+        self.assertFalse(self.usb.writes)
+        self.tick(2000,100)
+        snap=self.service.snapshot()
+        self.assertEqual(self.usb.codes,[180,178])
+        self.assertEqual(snap["upper"]["mean"],800)
+        self.assertEqual(snap["lower"]["mean"],820)
+        self.assertEqual(snap["upper"]["sample_count"],5)
+        self.assertAlmostEqual(snap["upper"]["input_level"],800/driver.gain(179))
+        self.assertEqual(snap["upper"]["confirmed_code"],178)
+        self.cycle(1140,787.5)
+        self.cycle(1260,712.5)
+        self.assertEqual(len(self.usb.writes),2)
+        self.cycle(1261,712)
+        self.assertEqual(self.usb.codes,[179,179])
+
+    def test_independent_steps_equal_limit_hold(self):
         self.arm()
         saved=self.file.read_bytes()
-        self.update(1199,751,1)
+        self.tick(1,1,0)
+        self.cycle(1000,900)
         self.assertEqual(self.usb.codes,[180,178])
         self.assertAlmostEqual(self.service.snapshot()["upper"]["gain"],driver.gain(179))
-        self.update(1201,749,1)  # duplicate
-        self.update(1200,750,2)  # equal
+        self.cycle(1200,750)
         self.assertEqual(self.usb.codes,[180,178])
-        self.update(1201,749,3)
+        self.cycle(1300,700)
         self.assertEqual(self.usb.codes,[179,179])
         for i in range(4,280):
-            self.update(10,10000,i)
+            self.cycle(10,10000)
         self.assertEqual(self.usb.codes,[256,0])
         self.assertEqual(len(self.usb.writes),260)
         self.assertEqual(saved,self.file.read_bytes())
-        self.update(2000,1,280)
+        self.cycle(2000,1)
         self.assertEqual(self.usb.codes,[255,1])
         with self.assertRaises(ValueError):
             self.set_wiper(1,111)
         self.service.command({"auto_requested":False})
-        self.update(2000,1,281)
+        self.cycle(2000,1)
         self.assertEqual(self.usb.codes,[255,1])
         self.assertEqual(self.service.status()["saved_channels"],[255,1])
 
     def test_no_stale_backlog_or_invalid_measurement(self):
         self.arm()
-        for i,v in enumerate([0,None,math.inf,-1,math.nan]):
-            self.update(v,v,i)
+        self.tick(1,1,0)
+        for v in [0,None,math.inf,-1,math.nan,0,0,None]:
+            self.tick(v,v)
         self.assertFalse(self.usb.writes)
-        for i in range(100):
-            self.service.observe(0,1,100+i)
-        self.service.observe(0,2000,201)
+        self.tick(20,1,10)
+        self.assertFalse(self.usb.writes)
+        for _ in range(7):
+            self.tick(2000,750)
+            self.update(1,999999,self.seq)  # duplicate
+        self.now += .25
+        self.service.observe(0,2000,100)
+        self.service.observe(0,1,101)  # must not erase the finished decision
         for _ in range(4):
             self.service._step("upper")
         self.assertEqual(self.usb.writes,[(1,180)])
-        self.service.observe(1,20,202)
+        self.service.observe(1,20,102)
+        for i in range(8):
+            self.now+=.25
+            self.service.observe(1,20,103+i)
+        self.assertIn("lower",self.service.pending)
         self.service.command({"auto_requested":False})
         self.service._step("lower")
         self.assertEqual(self.usb.writes,[(1,180)])
+
+    def test_period_changes_reconnect_and_context_reset(self):
+        self.arm()
+        self.assertEqual(self.service.status()["period_s"],2)
+        for value in (0,-1,1.5,True,61,None,"2"):
+            with self.assertRaises(ValueError):
+                self.service.command({"period_s":value})
+        self.tick(1,1,0)
+        for _ in range(7):self.tick(1,1)
+        self.service.command({"period_s":4})
+        self.tick(1,1)
+        for _ in range(15):self.tick(1,1)
+        self.assertFalse(self.usb.writes)
+        self.tick(1,1)
+        self.assertEqual(self.usb.codes,[178,178])
+        self.usb.connected_t+=1
+        self.service.restore()
+        self.assertEqual(self.service.status()["period_s"],4)
+        self.assertEqual(self.usb.codes,[178,178])
+        self.tick(1,1)
+        for _ in range(15):self.tick(1,1)
+        self.scope._rt_det_worker_generation=42
+        self.tick(1,1)
+        self.assertEqual(len(self.usb.writes),2)
+        self.assertIsNone(self.service.snapshot()["upper"]["mean"])
+
+    def test_regular_polling_does_not_restart_mean_or_stale_step(self):
+        self.arm()
+        for seq in range(9):
+            self.now=seq*.25
+            self.service.observe(0,900,seq)
+            self.service.status()
+        self.assertEqual(self.service.snapshot()["upper"]["mean"],900)
+        self.assertIn("upper",self.service.pending)
+        self.now+=2
+        self.service._step("upper")
+        self.assertFalse(self.usb.writes)
 
     def test_upgrade_older_firmware_and_target_validation(self):
         self.file.write_text(json.dumps({"version":1,"boards":{UID:{"auto_requested":True,"channels":{}}}}))
@@ -342,7 +423,8 @@ class DigitalPotTests(unittest.TestCase):
     def test_uid_reconnect_and_fault_stop(self):
         self.arm()
         self.usb.fault="drift"
-        self.update(1,1,1)
+        self.tick(1,1,0)
+        self.cycle(1,1)
         self.assertFalse(self.service.status()["auto_active"])
         self.update(1,1,2)
         self.assertEqual(len(self.usb.writes),1)
@@ -356,8 +438,10 @@ class DigitalPotTests(unittest.TestCase):
         self.usb.connected_t+=1
         self.service.restore()
         self.assertTrue(self.service.status()["auto_active"])
-        self.update(1201,749,4)
-        self.assertEqual(self.usb.codes,[178,180])
+        old=self.usb.codes.copy()
+        self.tick(1,1)
+        self.cycle(1300,700)
+        self.assertEqual(self.usb.codes,[old[0]-1,old[1]+1])
 
     def test_engine_uses_unsmoothed_reference_once(self):
         self.arm()
@@ -372,22 +456,26 @@ class DigitalPotTests(unittest.TestCase):
         scope=types.SimpleNamespace(_det_enabled=True,_rt_detection_active=lambda:True,
             _digital_pot_service=self.service,_det_accumulated_reference_noise=lambda *a:5000,
             _det_channel_trigger_level=lambda *a:9999,_det_accumulated_signal_noise_ratio=lambda *a:None)
-        for ch in (0,1):
-            env["_update_realtime_prevbuf_detection"](scope,ch,8000,noise_far_in=1000,
-                noise_part_in=1,source_seq_in=123)
-            self.service._step(driver.ANTENNAS[ch])
+        for seq in range(9):
+            self.now=seq*.25
+            for ch in (0,1):
+                env["_update_realtime_prevbuf_detection"](scope,ch,8000,noise_far_in=1000,
+                    noise_part_in=1,source_seq_in=123+seq)
+                self.service._step(driver.ANTENNAS[ch])
         self.assertEqual(self.usb.codes,[180,178])
 
     def test_thread_without_any_portal_poll(self):
         self.arm()
-        ctl=driver.DigitalPot(self.scope,self.file)
+        ctl=driver.DigitalPot(self.scope,self.file,clock=lambda:self.now)
         self.addCleanup(ctl.close)
         for i in range(100):
             if ctl.enabled: break
             time.sleep(.005)
         self.assertTrue(ctl.enabled)
-        ctl.observe(0,1199,1)
-        ctl.observe(1,751,1)
+        for seq in range(9):
+            self.now=seq*.25
+            ctl.observe(0,1000,seq)
+            ctl.observe(1,900,seq)
         for i in range(100):
             if self.usb.codes==[180,178]:break
             time.sleep(.005)
@@ -396,6 +484,27 @@ class DigitalPotTests(unittest.TestCase):
         self.assertFalse(ctl.thread.is_alive())
 
 class PortalEndpoints(unittest.TestCase):
+    def test_period_in_built_portal(self):
+        helpers={"json":json,"Request":Request,"HTTPError":HTTPError,"CORE_SERVICE_URL":"http://127.0.0.1:8765",
+                 "bmi30_usb_origin_allowed":lambda h:True,"urlopen":Mock()}
+        text=(PROJECT/"hotspot_info_server.py").read_text(encoding="utf-8")
+        endpoint=text[text.index("def portal_digital_pot("):text.index("def bmi30_usb_origin_allowed(")]
+        exec(compile(endpoint,"portal","exec"), helpers)
+        for value in (1,60,True,None,0,61,1.1,"2"):
+            body={"period_s":value,"stm32_uid96":UID}
+            raw=json.dumps(body).encode()
+            h=types.SimpleNamespace(_get_portal_session=lambda:True, rfile=io.BytesIO(raw),
+                headers={"X-BMI30-Digital-Pot":"1","Content-Length":str(len(raw))},_send_json_response=Mock())
+            upstream=helpers["urlopen"]
+            upstream.reset_mock()
+            upstream.return_value=io.BytesIO(b'{"ok":true}')
+            helpers["portal_digital_pot"](h,write=True)
+            if driver.valid_period(value):
+                self.assertEqual(json.loads(upstream.call_args.args[0].data)["params"],body)
+            else:
+                upstream.assert_not_called()
+                self.assertEqual(h._send_json_response.call_args.args[1],400)
+
     def test_write_and_read_authorization(self):
         helpers={"json":json,"Request":Request,"HTTPError":HTTPError,"CORE_SERVICE_URL":"http://127.0.0.1:8765",
                  "bmi30_usb_origin_allowed":lambda h:h.headers.get("Origin")=="http://device"}

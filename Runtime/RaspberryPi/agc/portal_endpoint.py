@@ -27,7 +27,8 @@ def portal_digital_pot(handler, *, write=False, send_body=True):
             automatic = keys == {"auto_requested"} and type(body["auto_requested"]) is bool
             target = (keys == {"antenna", "target"} and body["antenna"] in ("upper", "lower") and
                       type(body["target"]) is int and 0 < body["target"] < 2**53)
-            if not (manual or automatic or target):
+            period = keys == {"period_s"} and type(body["period_s"]) is int and 1 <= body["period_s"] <= 60
+            if not (manual or automatic or target or period):
                 raise ValueError()
         except (ValueError, UnicodeError):
             handler._send_json_response({"ok": False, "error": "Invalid digital potentiometer request."}, 400)

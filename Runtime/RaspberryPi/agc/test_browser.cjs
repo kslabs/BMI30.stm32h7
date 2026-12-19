@@ -7,7 +7,7 @@ const data=JSON.parse(execFileSync(process.env.PYTHON || 'python',['-B','-c',Str
 import ast, gzip, json, re, sys
 from pathlib import Path
 sys.stdout.reconfigure(encoding='utf-8')
-p=Path("Runtime/RaspberryPi/host/bmi30_split_bundles/2026-12-19-100000-agc/project")
+p=Path("Runtime/RaspberryPi/host/bmi30_split_bundles/2026-12-19-103000-agc/project")
 s=(p/"hotspot_info_server.py").read_text(encoding="utf-8")
 def literal(text, name):
     return ast.literal_eval(re.search("^"+name+" = (.*)$",text,re.M)[1])
@@ -56,7 +56,7 @@ async function checkTargetRow(page,lang) {
     page.setDefaultTimeout(4000);
     const errors=[];
     page.on('pageerror',err=>errors.push(err.message));
-    const state={channels:[256,179],targets:{},supported:true,available:true,
+    const state={channels:[256,179],targets:{},period_s:2,supported:true,available:true,
       phase_safe:true,auto_requested:false,auto_active:false,stm32_uid96:'A'.repeat(24)};
     const writes=[];
     await page.route('**/*',async route=>{
@@ -67,6 +67,7 @@ async function checkTargetRow(page,lang) {
           const body=req.postDataJSON();
           writes.push(body);
           if(body.antenna)state.targets[body.antenna]=body.target;
+          if('period_s' in body)state.period_s=body.period_s;
           if('auto_requested' in body)state.auto_active=state.auto_requested=body.auto_requested;
           return route.fulfill({json:{ok:true,digital_pot:state}});
         }
@@ -101,6 +102,17 @@ async function checkTargetRow(page,lang) {
     await page.evaluate(()=>window.BMI30I18n.setLanguage('ru'));
     await page.waitForFunction(()=>document.querySelector('#digital-pot').innerText.includes('АРУ'));
     await checkTargetRow(page,'ru');
+    const period=page.getByRole('spinbutton',{name:'Период АРУ, с'});
+    assert.equal(await period.inputValue(),'2');
+    for (const [value,expected] of [['0',2],['61',2],['1.5',2],['4',4]]) {
+      await period.fill(value);
+      await period.press('Enter');
+      await page.waitForFunction(()=>!document.querySelector('[data-agc-period]').disabled);
+      assert.equal(await period.inputValue(),String(expected));
+      assert.equal(state.period_s,expected);
+    }
+    assert.ok(state.auto_active);
+    assert.deepEqual(writes.at(-1),{period_s:4,stm32_uid96:state.stm32_uid96});
     await auto.uncheck();
     await page.waitForFunction(()=>!document.querySelector('[data-pot-range]').disabled);
     assert.equal(state.auto_active,false);
@@ -116,7 +128,7 @@ async function checkTargetRow(page,lang) {
     Object.assign(state,{supported:false,available:false,channels:[null,null]});
     await refresh();
     await page.locator('#digital-pot').waitFor({state:'hidden'});
-    assert.equal(writes.length,4);
+    assert.equal(writes.length,5);
     await page.goto('http://agc.test/scope');
     await page.waitForFunction(()=>typeof detectorNoiseHtml==='function');
     await page.waitForFunction(()=>document.querySelector('#detUpperNoise')?.textContent.includes('1200'));

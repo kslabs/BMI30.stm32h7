@@ -1,5 +1,6 @@
 Antenna gain|Підсилення антен|Ganancia de antenas|Antennenverstärkung|Zesílení antén|アンテナ利得|Gain des antennes|Ganho das antenas|天线增益|Guadagno delle antenne|Усиление антенн
 AGC|АРП|CAG|AGC|AGC|AGC|CAG|CAG|AGC|AGC|АРУ
+AGC period, s|Період АРП, с|Período del CAG, s|AGC-Intervall, s|Perioda AGC, s|AGC周期（秒）|Période du CAG, s|Período do CAG, s|AGC 周期（秒）|Periodo AGC, s|Период АРУ, с
 Upper antenna|Верхня антена|Antena superior|Obere Antenne|Horní anténa|上側アンテナ|Antenne haute|Antena superior|上天线|Antenna superiore|Верхняя антенна
 Lower antenna|Нижня антена|Antena inferior|Untere Antenne|Dolní anténa|下側アンテナ|Antenne basse|Antena inferior|下天线|Antenna inferiore|Нижняя антенна
 Confirmed gain|Підтверджене підсилення|Ganancia confirmada|Bestätigte Verstärkung|Potvrzené zesílení|確認済み利得|Gain confirmé|Ganho confirmado|已确认增益|Guadagno confermato|Подтверждённое усиление

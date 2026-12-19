@@ -60,8 +60,11 @@ def refresh_controls(raw, old_bundle, bundle):
     replace_block('            <section id="digital-pot"', "            </section>\n", section())
     replace_block("(function () {{\n  const box = document.getElementById('digital-pot');",
                   "\n}}());\n", escaped("portal_control.js"))
-    replace_block("    #digital-pot .agc-target{{", "\n    .sound-volume{{",
+    replace_block("    #digital-pot{{container-type:", "\n    .sound-volume{{",
                   escaped("portal_style.css") + "    .sound-volume{{")
+    replace_block("def portal_digital_pot(", "\n\n\ndef bmi30_usb_origin_allowed(",
+                  text("portal_endpoint.py").split("\n", 1)[1].strip() +
+                  "\n\n\ndef bmi30_usb_origin_allowed(")
     helper = "/project/utilities/bmi30_resumable_update.py"
     src = once(src, old_bundle + helper, bundle + helper)
     return translate_catalogs(src, translations(), remove=("AGC requires STM32 1.2.66 or later.",)).encode()

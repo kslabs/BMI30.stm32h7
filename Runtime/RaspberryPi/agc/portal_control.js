@@ -3,6 +3,7 @@
   if (!box) return;
   const panel = document.getElementById('panel-operation');
   const auto = box.querySelector('[data-pot-auto]');
+  const period = box.querySelector('[data-agc-period]');
   const note = box.querySelector('[data-pot-auto-note]');
   const message = box.querySelector('[data-pot-status]');
   const rows = Array.from(box.querySelectorAll('[data-pot-channel]'), el => ({
@@ -40,6 +41,8 @@
     auto.checked = !!(state && state.auto_requested);
     const complete = rows.every(row => Number.isSafeInteger(state?.targets?.[row.name]));
     auto.disabled = !ready || writing || (!auto.checked && (!state.phase_safe || !complete));
+    period.disabled = !ready || writing || !state.phase_safe;
+    if (document.activeElement !== period) period.value = state?.period_s ?? '';
     const hint = !ready || !state.phase_safe ? '' :
       !complete ? 'Set both targets to enable AGC.' :
       auto.checked && !state.auto_active ? 'AGC stopped. Switch it off and on to retry.' : '';
@@ -76,7 +79,7 @@
         if (state && state.stm32_uid96) command.stm32_uid96 = state.stm32_uid96;
         options.body = JSON.stringify(command);
         rows.forEach(row => {row.input.disabled=true;row.target.disabled=true;});
-        auto.disabled=true;
+        auto.disabled=period.disabled=true;
       }
       const response = await fetch('api/digital-pot', options);
       if (!response.ok) throw Error();
@@ -88,6 +91,7 @@
       if (actual.supported === true) known = true;
       state = actual;
       const matched = !write || (params.antenna ? actual.targets?.[params.antenna] === params.target :
+        params.period_s !== undefined ? actual.period_s === params.period_s :
         params.channel === undefined ?
         actual.auto_requested === params.auto_requested :
         actual.available === true && actual.channels && actual.channels[params.channel] === params.value);
@@ -133,7 +137,16 @@
     row.input.addEventListener('blur', () => { row.editing=false; });
   });
   auto.addEventListener('change', () => request({auto_requested: auto.checked}));
-  function visibleRead() { if (!document.hidden && !rows.some(r => r.target === document.activeElement) && panel.classList.contains('is-active')) request(null); }
+  period.addEventListener('change', () => {
+    if (!Number.isInteger(period.valueAsNumber) || !period.validity.valid) {
+      period.value = state?.period_s ?? '';
+      setStatus('Change was not confirmed.', true);
+      return;
+    }
+    request({period_s: period.valueAsNumber});
+  });
+  period.addEventListener('keydown', e => { if (e.key === 'Enter') {e.preventDefault();period.blur();} });
+  function visibleRead() { if (!document.hidden && document.activeElement !== period && !rows.some(r => r.target === document.activeElement) && panel.classList.contains('is-active')) request(null); }
   document.querySelector('[data-panel="operation"]').addEventListener('click', () => request(null));
   document.addEventListener('visibilitychange', visibleRead);
   window.addEventListener('bmi30-language-change', () => { paint(); setStatus(status,error); });
