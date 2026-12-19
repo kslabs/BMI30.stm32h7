@@ -1,4 +1,4 @@
-function detectorNoiseHtml(det,channel,index,running){
+function detectorNoiseValues(det,channel,index,running){
   // gain and input_level belong to the previous AGC observation. A step
   // may already have been acknowledged since that observation.
   const item=(det.agc||{})[channel]||{}, code=item.confirmed_code;
@@ -13,19 +13,41 @@ function detectorNoiseHtml(det,channel,index,running){
   }
   function ratio(v){
     if (!Number.isFinite(v)||v<=0) return '—';
-    if (v<0.5) return '&lt;1x';
+    if (v<0.5) return '<1x';
     return (v>=1e5 ? v.toExponential(1) : Math.round(v))+'x';
   }
-  const values=[Number.isFinite(k)?'×'+k.toFixed(3):'—',level(n/(k*k)),level(n),ratio(sn)];
-  return '<i class="det-noise-label">K/n₁/n/SN</i>'+values.map(value=>
-    '<i class="det-noise-num">'+value+'</i>').join('<i class="det-noise-sep">/</i>');
+  return [Number.isFinite(k)?'×'+k.toFixed(3):'—',level(n/(k*k)),level(n),ratio(sn)];
+}
+const detectorNoiseTips=[
+  'K — current gain.',
+  'n₁ — estimated noise at unity gain (×1).',
+  'n — noise after amplification, including P95.',
+  'SN — ratio of the signal peak to the noise level.'
+];
+function renderDetectorNoise(row,values,description){
+  if (!row) return;
+  // Keep the hover target alive while new detector frames arrive.
+  if (!row.firstElementChild){
+    function cell(kind,text){
+      const el=document.createElement('i');
+      el.className='det-noise-'+kind;
+      el.textContent=text;
+      row.appendChild(el);
+      return el;
+    }
+    cell('label','K/n₁/n/SN');
+    detectorNoiseTips.forEach((tip,index)=>{
+      if (index) cell('sep','/');
+      setTooltip(cell('num',''),tip);
+    });
+  }
+  setTooltip(row.firstElementChild,description);
+  const cells=row.getElementsByClassName('det-noise-num');
+  values.forEach((value,index)=>setElText(cells[index],value));
 }
 function detectorNoiseDescription(det){
   const seconds=Number((det.settings||{}).noise_window_s);
-  return ['K = '+scopeUiText('Confirmed gain'),
-    'n₁ (×1) = n / K²',
-    seconds>0 ? 'n (noise) — noise estimate: max(mean, P95) over '+seconds+' s. P95 is the 95th percentile of measurement history.' :
-      'n = '+scopeUiText('max(mean, P95) — 95th percentile'),
-    'p (peak) — signal peak in the current frame.',
-    'SN — current p / n ratio.'].join('\n');
+  const details=detectorNoiseTips.concat('n₁ = n / K²');
+  if (seconds>0) details.push('n (noise) — noise estimate: max(mean, P95) over '+seconds+' s. P95 is the 95th percentile of measurement history.');
+  return details.join('\n');
 }

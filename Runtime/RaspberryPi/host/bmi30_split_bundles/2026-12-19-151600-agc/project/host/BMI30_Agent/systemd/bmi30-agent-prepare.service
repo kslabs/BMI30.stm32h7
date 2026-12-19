@@ -1,0 +1,8 @@
+[Unit]
+Description=Prepare private BMI30 cloud agent configuration
+After=systemd-tmpfiles-setup.service bmi30-usb-adopt.service
+Before=bmi30-agent.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemd-tmpfiles --create /etc/tmpfiles.d/bmi30-agent-bootstrap.conf

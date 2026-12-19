@@ -15,9 +15,9 @@ def text(name, directory=HERE):
     return (directory / name).read_text(encoding="utf-8")
 
 
-def translations():
-    rows = [line.split("|") for line in text("portal_text.tsv").splitlines()]
-    if not all(len(row) == len(LANGUAGES) for row in rows):
+def translations(filename="portal_text.tsv"):
+    rows = [line.split("|") for line in text(filename).splitlines()]
+    if not all(len(row) == len(LANGUAGES) and all(row) for row in rows):
         raise ValueError("Incomplete translations")
     return rows
 
@@ -113,16 +113,31 @@ SCOPE_GRID = "10ch 7ch 1ch minmax(0,1.15fr) 1ch minmax(0,1fr) 1ch 7ch!important"
 
 
 def scope_markup(html, functions, readings):
+    html = once(html, "#detUpperNoise>*,#detLowerNoise>*{pointer-events:none}",
+                ".det-noise [data-tooltip]{cursor:help}")
     i = html.index(functions)
     j = html.index("function ensureDetectorMarkup(", i)
     html = html[:i] + text("scope.js") + html[j:]
     i = html.index(readings)
     j = html.index("  let upSeen=", i)
-    html = html[:i] + """  let upNoise=detectorNoiseHtml(det,'upper',0,detRunning),loNoise=detectorNoiseHtml(det,'lower',1,detRunning);
+    html = html[:i] + """  let upNoise=detectorNoiseValues(det,'upper',0,detRunning),loNoise=detectorNoiseValues(det,'lower',1,detRunning);
   let noiseTitle=detectorNoiseDescription(det);
   let upNoiseTitle=noiseTitle+detectorEvidenceDescription(det,'upper',0);
   let loNoiseTitle=noiseTitle+detectorEvidenceDescription(det,'lower',1);
 """ + html[j:]
+    html = once(html, """  setElHtml(ui.upNoise,upNoise);
+  setElHtml(ui.loNoise,loNoise);
+  setTooltip(ui.upNoise,upNoiseTitle);
+  setTooltip(ui.loNoise,loNoiseTitle);""", """  renderDetectorNoise(ui.upNoise,upNoise,upNoiseTitle);
+  renderDetectorNoise(ui.loNoise,loNoise,loNoiseTitle);""")
+    catalogs = re.search(r"^  const catalogs = (.*);$", html, re.M)
+    data = json.loads(catalogs[1])
+    for row in translations("scope_text.tsv"):
+        for index, code in enumerate(LANGUAGES[1:], 1):
+            data[code][row[0]] = row[index]
+    html = once(html, catalogs[1], json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    if SCOPE_GRID in html:
+        return html
     return once(html, "</style>", """.metric span.det-noise .det-noise-num{text-align:center}
 .metric span.det-noise .det-noise-label{text-align:left}
 @media(min-width:1181px){.metric span.det-noise{font-size:11px!important}}
@@ -136,4 +151,12 @@ def refresh_scope(raw):
     line = re.search(r"^SERVICE_HTML = (.*)$", src, re.M)
     html = scope_markup(ast.literal_eval(line[1]), "function detectorNoiseHtml(", "  let agc=det.agc||{};")
     html = once(html, "3ch minmax(10ch,1fr) 5ch minmax(10ch,1fr) 8ch!important", SCOPE_GRID)
+    return once(src, line[0], "SERVICE_HTML = " + repr(html)).encode()
+
+
+def refresh_scope_tips(raw):
+    """Keep the four-column layout and attach help to individual readouts."""
+    src = raw.decode()
+    line = re.search(r"^SERVICE_HTML = (.*)$", src, re.M)
+    html = scope_markup(ast.literal_eval(line[1]), "function detectorNoiseHtml(", "  let upNoise=detectorNoiseHtml(")
     return once(src, line[0], "SERVICE_HTML = " + repr(html)).encode()

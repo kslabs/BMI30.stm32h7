@@ -7,7 +7,7 @@ const data=JSON.parse(execFileSync(process.env.PYTHON || 'python',['-B','-c',Str
 import ast, gzip, json, re, sys
 from pathlib import Path
 sys.stdout.reconfigure(encoding='utf-8')
-p=Path("Runtime/RaspberryPi/host/bmi30_split_bundles/2026-12-19-115000-agc/project")
+p=Path("Runtime/RaspberryPi/host/bmi30_split_bundles/2026-12-19-151600-agc/project")
 s=(p/"hotspot_info_server.py").read_text(encoding="utf-8")
 def literal(text, name):
     return ast.literal_eval(re.search("^"+name+" = (.*)$",text,re.M)[1])
@@ -134,19 +134,45 @@ async function checkTargetRow(page,lang) {
     await page.locator('#digital-pot').waitFor({state:'hidden'});
     assert.equal(writes.length,5);
     await page.goto('http://agc.test/scope');
-    await page.waitForFunction(()=>typeof detectorNoiseHtml==='function');
+    await page.waitForFunction(()=>typeof detectorNoiseValues==='function');
     await page.waitForFunction(()=>document.querySelector('#detUpperNoise')?.textContent.includes('27040'));
     const readout=await page.locator('#detUpperNoise .det-noise-num').allTextContents();
     assert.deepEqual(readout,['×1.733','9000','27040','3x']);
     assert.deepEqual(await page.locator('#detLowerNoise .det-noise-num').allTextContents(),['×0.067','22500','100','13x']);
-    const tooltip=await page.locator('#detUpperNoise').getAttribute('data-tooltip');
+    const upper=page.locator('#detUpperNoise'),lower=page.locator('#detLowerNoise');
+    const tipTexts=row=>row.locator('.det-noise-num').evaluateAll(nodes=>nodes.map(el=>el.dataset.tooltip));
+    const ru=[
+      'K — текущий коэффициент усиления.',
+      'n₁ — расчётный уровень шума при усилении ×1.',
+      'n — уровень шума после усиления с учётом P95.',
+      'SN — отношение пика сигнала к уровню шума, в разах.'
+    ];
+    const languages=await page.evaluate(()=>window.BMI30I18n.languages);
+    for (const lang of languages) {
+      await page.evaluate(code=>window.BMI30I18n.setLanguage(code,false),lang);
+      const tips=await tipTexts(upper);
+      assert.equal(new Set(tips).size,4);
+      assert.deepEqual(tips,await tipTexts(lower));
+      assert.ok(tips.every(t=>t&&!t.includes('\n')));
+      if(lang==='ru') assert.deepEqual(tips,ru);
+      if(lang!=='en') assert.ok(await page.evaluate(tips=>tips.every((t,i)=>t!==detectorNoiseTips[i]),tips),lang);
+      for (const row of [upper,lower]) {
+        assert.equal(await row.getAttribute('data-tooltip'),null);
+        assert.equal(await row.locator('.det-noise-sep[data-tooltip]').count(),0);
+        const summary=await row.locator('.det-noise-label').getAttribute('data-tooltip');
+        assert.ok(tips.every(t=>summary.includes(t)),summary);
+      }
+    }
+    await page.evaluate(()=>window.BMI30I18n.setLanguage('ru',false));
+    const tooltip=await upper.locator('.det-noise-label').getAttribute('data-tooltip');
     assert.match(tooltip,/n₁ .*n \/ K²/);
     assert.match(tooltip,/P95/);
     assert.match(tooltip,/2 (с|s)\./);
     const cases=await page.evaluate(()=>{
       const sample=(code,n,peak,running=true)=>{
         const el=document.createElement('span');
-        el.innerHTML=detectorNoiseHtml({agc:{upper:{confirmed_code:code,gain:3}},noise_avg0:n,lvl0:peak},'upper',0,running);
+        const values=detectorNoiseValues({agc:{upper:{confirmed_code:code,gain:3}},noise_avg0:n,lvl0:peak},'upper',0,running);
+        renderDetectorNoise(el,values,'Summary');
         return Array.from(el.querySelectorAll('.det-noise-num'),e=>e.textContent);
       };
       return [sample(null,100,12),sample(0,100,50,false),sample(257,0,1),sample(0,11.56,6)];
@@ -162,6 +188,26 @@ async function checkTargetRow(page,lang) {
       assert.ok(bounds.every(([l,r,overflow],i)=>l>=0 && r<=width && overflow<2 && (!i||l>=bounds[i-1][1]-1)),JSON.stringify(bounds));
       assert.ok(box && box.x>=0 && box.x+box.width<=width+1,JSON.stringify(box));
     }
+    // Hover a changing value for longer than the real tooltip delay.
+    const timer=await page.evaluate(()=>setInterval(()=>{
+      const det=lastStatus.detector;
+      renderDetector({...det,noise_avg0:27040+Date.now()%500});
+    },100));
+    try {
+      const visible=page.locator('.custom-tooltip.visible');
+      for(const [row,index] of [[upper,2],[upper,3],[lower,0],[lower,1]]){
+        const cell=row.locator('.det-noise-num').nth(index);
+        await cell.hover();
+        await visible.waitFor();
+        assert.equal(await visible.textContent(),ru[index]);
+      }
+      await lower.locator('.det-noise-label').hover();
+      await visible.waitFor();
+      const summary=await visible.textContent();
+      assert.ok(ru.every(t=>summary.includes(t)),summary);
+      await lower.locator('.det-noise-sep').first().hover();
+      await visible.waitFor({state:'hidden'});
+    } finally {await page.evaluate(id=>clearInterval(id),timer);}
     assert.deepEqual(errors,[]);
     console.log("Portal EN/RU, target fields, AGC interlock and scope readout passed",readout);
   } finally {await browser.close();}

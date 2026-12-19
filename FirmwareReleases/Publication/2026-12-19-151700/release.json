@@ -1,0 +1,123 @@
+{
+  "archive": "BMI30-system-2026-12-19-151700.zip",
+  "bytes": 116294030,
+  "objects": 1854,
+  "profiles": {
+    "inventory": {
+      "files": 2036,
+      "links": 24,
+      "medium": "emmc",
+      "portal": "standard",
+      "sha256": "4b5725c94dd6003db468fc7fd1723c120c0b68eacfb655c0a53a51a5f753a181",
+      "units": 36
+    },
+    "inventory-legacy": {
+      "files": 2028,
+      "links": 23,
+      "medium": "emmc",
+      "portal": "standard",
+      "sha256": "3b973a6a39694b1b523350dee4765bdb7a35d02e2d55374ce3dc5dccae54b3d1",
+      "units": 34
+    },
+    "inventory-saved": {
+      "files": 2036,
+      "links": 24,
+      "medium": "emmc",
+      "portal": "saved",
+      "sha256": "bca0ce328548cbe1ed543c58e53c24f6bb8b9fbc4853fb445aa79a7f5131bb98",
+      "units": 36
+    },
+    "saved": {
+      "files": 2025,
+      "links": 24,
+      "medium": "emmc",
+      "portal": "saved",
+      "sha256": "d7833442a89868854332157c5a25191653133d76c3c256621d4728e8e2a96108",
+      "units": 35
+    },
+    "standard": {
+      "files": 2026,
+      "links": 24,
+      "medium": "emmc",
+      "portal": "standard",
+      "sha256": "4b1da92e87e7d3a61fd11945e7400b4adf20e5d41b847d6edae083b8965e9587",
+      "units": 35
+    },
+    "usb-inventory-saved": {
+      "files": 2047,
+      "links": 25,
+      "medium": "usb",
+      "portal": "saved",
+      "sha256": "ba281c0646dae35f7dd53b2ac4b52ce309255a1a15376a3898994beb220e83f0",
+      "units": 37
+    },
+    "usb-saved": {
+      "files": 2037,
+      "links": 25,
+      "medium": "usb",
+      "portal": "saved",
+      "sha256": "811fca2c08b6847b32fc60fb3a9a8572112049f6733bcf075fe774377947643e",
+      "units": 36
+    },
+    "usb-saved-alt": {
+      "files": 2037,
+      "links": 25,
+      "medium": "usb",
+      "portal": "saved",
+      "sha256": "0caf90fdc8aeeb7d78b41c158613bdf98c6f91f36bf880a8cd1ea2066b1e7e44",
+      "units": 36
+    }
+  },
+  "sha256": "4f481ae7e94e43c43df8fd9a700656d4cfd89577e8e20c2ae9a959cd6721ba60",
+  "units": [
+    "bmi30-access.service",
+    "bmi30-agent-prepare.service",
+    "bmi30-agent.service",
+    "bmi30-antenna-auto.service",
+    "bmi30-antenna-check.service",
+    "bmi30-central-wifi.service",
+    "bmi30-channel-policy.service",
+    "bmi30-cleanup.service",
+    "bmi30-cleanup.timer",
+    "bmi30-clear-modifiers.service",
+    "bmi30-clear-modifiers.timer",
+    "bmi30-communication-recovery.service",
+    "bmi30-core.service",
+    "bmi30-enable-ethernet-portal.service",
+    "bmi30-ethernet-monitor.service",
+    "bmi30-ethernet-portal-dnsmasq.service",
+    "bmi30-hotspot-info.service",
+    "bmi30-hotspot.service",
+    "bmi30-inventory-prepare.service",
+    "bmi30-network.service",
+    "bmi30-primary-ap.service",
+    "bmi30-radio-access-prepare.service",
+    "bmi30-rdp-autofix.service",
+    "bmi30-rdp-autofix.timer",
+    "bmi30-rdp-transition.service",
+    "bmi30-rdp-transition.timer",
+    "bmi30-refresh-network-identity.service",
+    "bmi30-scope-rtc.service",
+    "bmi30-shared-desktop-ready.service",
+    "bmi30-tunnel.service",
+    "bmi30-uplink-address-observe.service",
+    "bmi30-uplink-address-observe.timer",
+    "bmi30-uplink-address.service",
+    "bmi30-usb-adopt.service",
+    "bmi30-usb-boot-order.service",
+    "bmi30-wifi-watchdog.service",
+    "bmi30-x11vnc.service"
+  ],
+  "versions": {
+    "antenna": "2026-12-18-antenna-0.1.5",
+    "bluetooth": "2026-12-18-bt5",
+    "bundle": "2026-12-19-151600-agc",
+    "portal": "2026-12-19-151600",
+    "portal_archive": "bmi30_backup_20261219_151600.tar.gz",
+    "portal_files": 250,
+    "saved": "c7e91b2f9283fcc4cc5e513781af0be756e8fba858b12de71ada2e2dac010471",
+    "standard": "cb998dc70d381cdd1a7e34ff2228b3c3be658c51a0a31a9d6f6cbea53e6712be",
+    "stm32": "1.2.66",
+    "system": "2026-12-19-151700"
+  }
+}
