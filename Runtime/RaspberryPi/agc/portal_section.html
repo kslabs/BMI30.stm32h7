@@ -1,7 +1,22 @@
             <section id="digital-pot" class="operation-sound" aria-labelledby="digital-pot-title" hidden>
               <div class="operation-sound-head">
                 <h3 id="digital-pot-title">Antenna gain</h3>
-                <label class="sound-toggle"><input data-pot-auto type="checkbox" disabled>Automatic gain control</label>
+                <div class="agc-controls">
+                  <label class="sound-toggle">
+                    <input data-pot-auto type="checkbox" disabled>
+                    <span>AGC</span>
+                  </label>
+                  <span id="agc-caption">Target n</span>
+                  <span class="agc-short" aria-hidden="true"><span>Target</span> n</span>
+                  <label class="agc-target" for="agc-target-1">
+                    <span id="agc-upper">Upper antenna</span><span aria-hidden="true">↑</span>
+                    <input type="number" id="agc-target-1" data-agc-target aria-labelledby="agc-caption agc-upper" min="1" max="9007199254740991" step="1" inputmode="numeric" disabled>
+                  </label>
+                  <label class="agc-target" for="agc-target-0">
+                    <span id="agc-lower">Lower antenna</span><span aria-hidden="true">↓</span>
+                    <input type="number" id="agc-target-0" data-agc-target aria-labelledby="agc-caption agc-lower" min="1" max="9007199254740991" step="1" inputmode="numeric" disabled>
+                  </label>
+                </div>
               </div>
               <small data-pot-auto-note hidden></small>
               <div class="pot-channels">

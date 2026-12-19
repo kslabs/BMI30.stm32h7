@@ -23,7 +23,7 @@ from urllib.error import HTTPError
 from uuid import uuid4
 
 HERE = Path(__file__).resolve().parent
-PROJECT = HERE.parent / "host/bmi30_split_bundles/2026-12-18-183000-agc/project"
+PROJECT = HERE.parent / "host/bmi30_split_bundles/2026-12-19-100000-agc/project"
 HOST = PROJECT / "host"
 CORE = HOST / "BMI30.001.py.2026-11-06-111748"
 ENGINE = HOST / "BMI30.200.py.2026-11-04-185916"
@@ -171,6 +171,28 @@ class DigitalPotTests(unittest.TestCase):
             self.set_wiper(0,0)
         self.assertEqual(self.usb.requests, [])
         self.assertFalse(self.file.exists())
+
+    def test_only_pcb_11_can_enable_or_restore_agc(self):
+        self.arm()
+        self.assertTrue(self.service.status()["auto_active"])
+        self.usb.requests.clear()
+        # A future board with the same potentiometer must not inherit PCB 1.1 AGC.
+        with patch.object(driver, "read_board_info", return_value={
+            "protocol": "BHW1", "hardware_revision": "v1.2", "mcp4261_detected": True,
+        }):
+            self.usb.connected_t += 1
+            with self.assertRaises(driver.FeatureUnavailable):
+                self.service.restore()
+            with self.assertRaises(driver.FeatureUnavailable):
+                self.service.command({"auto_requested": True})
+            state = self.service.status()
+            self.assertIs(state["supported"], False)
+            self.assertFalse(state["auto_active"])
+            self.update(1, 1, 1)
+            self.assertEqual(self.usb.requests, [])
+        self.usb.connected_t += 1
+        self.service.restore()
+        self.assertTrue(self.service.status()["auto_active"])
 
     def test_restore_only_owned_channel_on_same_uid_once(self):
         self.service.restore()

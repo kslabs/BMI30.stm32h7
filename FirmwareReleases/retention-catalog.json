@@ -1884,12 +1884,24 @@
     {
       "release": "RaspberryPi/2026-12-18-183000",
       "date": "2026-12-18",
-      "tier": "current",
+      "tier": "rollback",
       "files": 2,
       "path": "FirmwareReleases/RaspberryPi/2026-12-18-183000",
       "sha256": "80ef47832be0eb4629da74603b112f43fdbd3b8da2e0a9b7d1895415fd16be31",
       "qualification": "FirmwareReleases/RaspberryPi/2026-12-18-183000/release.json",
       "predecessor": "RaspberryPi/2026-12-17-180100",
+      "tag": "rollback/raspberry-2026-12-18-183000",
+      "status": "bench-candidate"
+    },
+    {
+      "release": "RaspberryPi/2026-12-19-100000",
+      "date": "2026-12-19",
+      "tier": "current",
+      "files": 2,
+      "path": "FirmwareReleases/RaspberryPi/2026-12-19-100000",
+      "sha256": "853aa3798f32abf6a11bdfdeefb940bfdcfbf9f661dec31077515a807574f197",
+      "qualification": "FirmwareReleases/RaspberryPi/2026-12-19-100000/release.json",
+      "predecessor": "RaspberryPi/2026-12-18-183000",
       "status": "bench-candidate"
     },
     {
@@ -1906,13 +1918,26 @@
     {
       "release": "Publication/2026-12-18-183100",
       "date": "2026-12-18",
-      "tier": "current",
+      "tier": "rollback",
       "component": "bmi30-system",
       "files": 7,
       "path": "archives/rollback-releases/Publication/2026-12-18-183100",
       "sha256": "070e73ee169e032f68c59d527e1b375d28dd4c743054156a064733388d710ae6",
       "qualification": "FirmwareReleases/Publication/2026-12-18-183100/release.json",
       "predecessor": "Publication/2026-12-18-110000",
+      "tag": "rollback/system-2026-12-18-183100",
+      "status": "bench-candidate"
+    },
+    {
+      "release": "Publication/2026-12-19-100100",
+      "date": "2026-12-19",
+      "tier": "current",
+      "component": "bmi30-system",
+      "files": 7,
+      "path": "archives/rollback-releases/Publication/2026-12-19-100100",
+      "sha256": "a319e62d492bfd5020d9bf99f8df1af35f48a0ceb2b2abb62944993cbe7be1e2",
+      "qualification": "FirmwareReleases/Publication/2026-12-19-100100/release.json",
+      "predecessor": "Publication/2026-12-18-183100",
       "status": "bench-candidate"
     },
     {

@@ -8,7 +8,7 @@
   const rows = Array.from(box.querySelectorAll('[data-pot-channel]'), el => ({
     channel: Number(el.dataset.potChannel),
     name: el.dataset.potChannel === '1' ? 'upper' : 'lower',
-    target: el.querySelector('[data-agc-target]'),
+    target: box.querySelector('#agc-target-' + el.dataset.potChannel),
     input: el.querySelector('[data-pot-range]'),
     preview: el.querySelector('[data-pot-preview]'),
     confirmed: el.querySelector('[data-pot-confirmed]'),
@@ -35,12 +35,12 @@
   }
   function paint() {
     box.hidden = !known;
-    const ready = state && state.available === true && Array.isArray(state.channels) &&
+    const ready = state?.supported === true && state.available === true && Array.isArray(state.channels) &&
       state.channels.length === 2 && state.channels.every(valid);
     auto.checked = !!(state && state.auto_requested);
     const complete = rows.every(row => Number.isSafeInteger(state?.targets?.[row.name]));
     auto.disabled = !ready || writing || (!auto.checked && (!state.phase_safe || !complete));
-    const hint = !ready ? '' : !state.phase_safe ? 'AGC requires STM32 1.2.66 or later.' :
+    const hint = !ready || !state.phase_safe ? '' :
       !complete ? 'Set both targets to enable AGC.' :
       auto.checked && !state.auto_active ? 'AGC stopped. Switch it off and on to retry.' : '';
     note.hidden = !hint;

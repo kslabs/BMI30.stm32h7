@@ -45,6 +45,28 @@ def portal(raw, old_bundle, bundle):
     return translate_catalogs(src, translations()).encode()
 
 
+def refresh_controls(raw, old_bundle, bundle):
+    """Replace only the controls of an existing AGC portal, including Saved networks."""
+    src = raw.decode()
+    def replace_block(start, end, body):
+        nonlocal src
+        left = src.index(start)
+        right = src.index(end, left) + len(end)
+        src = once(src, src[left:right], body)
+
+    def escaped(name):
+        return text(name).replace("{", "{{").replace("}", "}}")
+
+    replace_block('            <section id="digital-pot"', "            </section>\n", section())
+    replace_block("(function () {{\n  const box = document.getElementById('digital-pot');",
+                  "\n}}());\n", escaped("portal_control.js"))
+    replace_block("    #digital-pot .agc-target{{", "\n    .sound-volume{{",
+                  escaped("portal_style.css") + "    .sound-volume{{")
+    helper = "/project/utilities/bmi30_resumable_update.py"
+    src = once(src, old_bundle + helper, bundle + helper)
+    return translate_catalogs(src, translations(), remove=("AGC requires STM32 1.2.66 or later.",)).encode()
+
+
 def engine(raw):
     src = raw.decode()
     marker = '\t\tnoise_ok = bool(noise_valid)'

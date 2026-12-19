@@ -1,0 +1,179 @@
+{
+  "dependencies": {
+    "etc/systemd/system/bmi30-network.service.d/zzzzzz-bmi30-peer-accept.conf": "17f4318420e6f68d56e13562ccd7deff46c4a010229c668e1d878aad684d7594",
+    "opt/bmi30-network/group.py": "12d5769559f072de14451b4f20908e4f7475f1bdfbbcd0d9f4b3ae00a99d5328",
+    "opt/bmi30-network/peer_accept.py": "c2d50bce0d4da6189f8cb6324caf4fc7849dd8b1074292f3a1dc8288807669e9"
+  },
+  "receipts": {
+    "bmi30-access-forget": {
+      "etc/systemd/system/NetworkManager.service.d/zz-bmi30-radio-access.conf": [
+        "71f146f1379bac6e76f7ed801515c555d938349860adc3bb3ccf4bf5c2b9eafa",
+        "71f146f1379bac6e76f7ed801515c555d938349860adc3bb3ccf4bf5c2b9eafa"
+      ],
+      "etc/systemd/system/bmi30-access.service.d/zzz-bmi30-access-forget.conf": [
+        "c19d8e89d5996d5c1cdc1600bbd5535953f8f98868c3d29268cabe68a82090d2",
+        "c19d8e89d5996d5c1cdc1600bbd5535953f8f98868c3d29268cabe68a82090d2"
+      ],
+      "etc/systemd/system/bmi30-antenna-auto.service.d/zzz-bmi30-radio-access.conf": [
+        "32a64e0b546e45f0b488c74994d7b0a2a1955f7387d7f4c34437aeb92a92033c",
+        "32a64e0b546e45f0b488c74994d7b0a2a1955f7387d7f4c34437aeb92a92033c"
+      ],
+      "etc/systemd/system/bmi30-channel-policy.service.d/zzz-bmi30-radio-access.conf": [
+        "d09d0ea7565d89ba4760a7022cf36fe5b170a197c2e11d9cfc7fceb344d0c209",
+        "d09d0ea7565d89ba4760a7022cf36fe5b170a197c2e11d9cfc7fceb344d0c209"
+      ],
+      "etc/systemd/system/bmi30-communication-recovery.service.d/zzz-bmi30-radio-access.conf": [
+        "d09d0ea7565d89ba4760a7022cf36fe5b170a197c2e11d9cfc7fceb344d0c209",
+        "d09d0ea7565d89ba4760a7022cf36fe5b170a197c2e11d9cfc7fceb344d0c209"
+      ],
+      "etc/systemd/system/bmi30-hotspot-info.service.d/zzz-bmi30-radio-access.conf": [
+        "d09d0ea7565d89ba4760a7022cf36fe5b170a197c2e11d9cfc7fceb344d0c209",
+        "d09d0ea7565d89ba4760a7022cf36fe5b170a197c2e11d9cfc7fceb344d0c209"
+      ],
+      "etc/systemd/system/bmi30-hotspot.service.d/zzz-bmi30-radio-access.conf": [
+        "c846e10766e95a40dd68180dd7f622a0661d8343543891f84b08a151fcdb478d",
+        "c846e10766e95a40dd68180dd7f622a0661d8343543891f84b08a151fcdb478d"
+      ],
+      "etc/systemd/system/bmi30-network.service.d/zzz-bmi30-radio-access.conf": [
+        "c1f327a5fe25a23c425aa9fc7c9cde6ae92cb2e93d68e784531b8d99e6fad760",
+        "c1f327a5fe25a23c425aa9fc7c9cde6ae92cb2e93d68e784531b8d99e6fad760"
+      ],
+      "etc/systemd/system/bmi30-primary-ap.service.d/zzz-bmi30-radio-access.conf": [
+        "c846e10766e95a40dd68180dd7f622a0661d8343543891f84b08a151fcdb478d",
+        "c846e10766e95a40dd68180dd7f622a0661d8343543891f84b08a151fcdb478d"
+      ],
+      "etc/systemd/system/bmi30-radio-access-prepare.service": [
+        "35321824708782489e53039a538215aae0b684b4535612ea48b6a9cf5aab3cfb",
+        "35321824708782489e53039a538215aae0b684b4535612ea48b6a9cf5aab3cfb"
+      ],
+      "opt/bmi30-network/peer_router_offer.py": [
+        "6037907a83972bb901d754e4a9c7c2a163e18036d05c1520858439d48b51c91b",
+        "9e6a6a366cdfa99d4e44641300c7092c712c44bff13a555570581239ef66bc0f"
+      ],
+      "opt/bmi30-network/peer_service_exchange.py": [
+        "7d836509216a4ee8ca20fbb79b92787b6547e9f87784a6b22877fbb233cc3495",
+        "7d836509216a4ee8ca20fbb79b92787b6547e9f87784a6b22877fbb233cc3495"
+      ],
+      "opt/bmi30-network/peer_uplink_memory.py": [
+        "3f8ee99e90f22a1091d6e8835016412e68cd50a693f8edfdbebf7399d0959792",
+        "3f8ee99e90f22a1091d6e8835016412e68cd50a693f8edfdbebf7399d0959792"
+      ],
+      "opt/bmi30-network/radio_access_policy.py": [
+        "0f4199a23f10d8efa92a01210aac67457e42b85624c00699be8f9f083903cecd",
+        "0f4199a23f10d8efa92a01210aac67457e42b85624c00699be8f9f083903cecd"
+      ],
+      "usr/local/lib/bmi30-access-forget/access.py": [
+        "d71d01877cb14646f71460506ca3afc3826e23588ed3d9e62ad470b3b76f36d7",
+        "d566ce4cd5535fa3328d0608ca954077f2090761e1fb26af9d0cc3604def030d"
+      ],
+      "usr/local/lib/bmi30-radio-access/access-parent.py": [
+        "08b8ee9a87e4da578e853ef2b186eb57c07e40adfc5f59332cf85c6482b4fa85",
+        "08b8ee9a87e4da578e853ef2b186eb57c07e40adfc5f59332cf85c6482b4fa85"
+      ],
+      "usr/local/lib/bmi30-radio-access/antenna-daemon.py": [
+        "133ee4e972fca28b5f2309ff1ace6208ecd884b34b13c1e497f8a5133ff4e569",
+        "133ee4e972fca28b5f2309ff1ace6208ecd884b34b13c1e497f8a5133ff4e569"
+      ],
+      "usr/local/lib/bmi30-radio-access/antenna-parent.py": [
+        "026100f624b76651a0a77708b7c1005e35e25666d0824a8837ccae6893407c18",
+        "026100f624b76651a0a77708b7c1005e35e25666d0824a8837ccae6893407c18"
+      ],
+      "usr/local/lib/bmi30-radio-access/bluetooth-parent.py": [
+        "b144f2041d126d28fea24744fd0edfa061c09f2b9b00cedfd74f56d5fd7635ff",
+        "b144f2041d126d28fea24744fd0edfa061c09f2b9b00cedfd74f56d5fd7635ff"
+      ],
+      "usr/local/lib/bmi30-radio-access/bluetooth_transport.py": [
+        "7cd5f602441d01984c03d017c94f632af894413be68240975a2841baeb438256",
+        "7cd5f602441d01984c03d017c94f632af894413be68240975a2841baeb438256"
+      ],
+      "usr/local/lib/bmi30-radio-access/communication-parent.py": [
+        "60b00003c2e6846080732b951a5edbc6cc69d6e9aea85627d117981e7d73cc59",
+        "60b00003c2e6846080732b951a5edbc6cc69d6e9aea85627d117981e7d73cc59"
+      ],
+      "usr/local/lib/bmi30-radio-access/communication_recovery.py": [
+        "c808065aaa989c40cd30a8cacf8cc4cdbde3f8a6d5b36de5a6daa165f6cd431c",
+        "c808065aaa989c40cd30a8cacf8cc4cdbde3f8a6d5b36de5a6daa165f6cd431c"
+      ],
+      "usr/local/lib/bmi30-radio-access/network-main.py": [
+        "2e11e5f55757fde99f0a6423d30531e74f04ed34bd9055ad431e4848f33ee5b2",
+        "df61a42ad2091ea6949441f5bbad00efa526da9692f0812bb75a554057449dea"
+      ],
+      "usr/local/lib/bmi30-radio-access/network-parent.py": [
+        "d86f935da321cf8717d7c75a392629cd6bf76c10344fe0a5039d55102a12d982",
+        "d86f935da321cf8717d7c75a392629cd6bf76c10344fe0a5039d55102a12d982"
+      ],
+      "usr/local/lib/bmi30-radio-access/peer-parent.py": [
+        "a0aea0232a65300065e7358a2334d1d1488b851f9226ea3bdf74f8753da6fdc0",
+        "a0aea0232a65300065e7358a2334d1d1488b851f9226ea3bdf74f8753da6fdc0"
+      ],
+      "usr/local/lib/bmi30-radio-access/service-parent.py": [
+        "8d846a5c6806cd304eceb76bcbe7d94e3f903f0853e74f39f3f8d33d40afb189",
+        "8d846a5c6806cd304eceb76bcbe7d94e3f903f0853e74f39f3f8d33d40afb189"
+      ],
+      "usr/local/lib/bmi30-radio-access/service.py": [
+        "086a577b33b0261b129d832d473d59667ed980ee0b8854f2a515bd1ad9370dd4",
+        "086a577b33b0261b129d832d473d59667ed980ee0b8854f2a515bd1ad9370dd4"
+      ],
+      "usr/local/lib/bmi30-radio-access/transport-parent.py": [
+        "e9c3b0f682bd38fb86f8ce53e1130767857c24a209abd0159691c7927a9156ba",
+        "e9c3b0f682bd38fb86f8ce53e1130767857c24a209abd0159691c7927a9156ba"
+      ],
+      "usr/local/lib/bmi30-radio-access/transport_policy.py": [
+        "b73007d1b089d8739fbdad9354ff949e93f9dc2a09a7f95d2ca43e963fe29187",
+        "b73007d1b089d8739fbdad9354ff949e93f9dc2a09a7f95d2ca43e963fe29187"
+      ],
+      "usr/local/lib/bmi30-radio-access/wifi_peer_bootstrap.py": [
+        "1781508b501db9a692345a242d4782060e16c320525df89d2c15e10b8ebb6d69",
+        "1781508b501db9a692345a242d4782060e16c320525df89d2c15e10b8ebb6d69"
+      ]
+    },
+    "bmi30-peer-bluetooth": {
+      "etc/systemd/system/bmi30-network.service.d/zzzz-bmi30-peer-bluetooth.conf": [
+        "1a750cacd23c85f13dccfe4aac9473ba5600cec408e218897fbfa81638a08be5",
+        "1a750cacd23c85f13dccfe4aac9473ba5600cec408e218897fbfa81638a08be5"
+      ],
+      "opt/bmi30-network/peer_service_discovery.py": [
+        "5c9150dc42209b32ddbfc85f16e06704fa6923c5ae2966425104118e9e8a753c",
+        "5c9150dc42209b32ddbfc85f16e06704fa6923c5ae2966425104118e9e8a753c"
+      ],
+      "usr/local/lib/bmi30-peer-bluetooth/bluetooth-parent.py": [
+        "7cd5f602441d01984c03d017c94f632af894413be68240975a2841baeb438256",
+        "7cd5f602441d01984c03d017c94f632af894413be68240975a2841baeb438256"
+      ],
+      "usr/local/lib/bmi30-peer-bluetooth/bluetooth_transport.py": [
+        "7e9f80578d24be89e4610fcd0105458d7a483454b2fe03dc3bde3f7bad41ae70",
+        "7e9f80578d24be89e4610fcd0105458d7a483454b2fe03dc3bde3f7bad41ae70"
+      ],
+      "usr/local/lib/bmi30-peer-bluetooth/bluez-parent.py": [
+        "6f98778932a3cda4d19f6705a8aa21452be240b140072ea1f253e49029017504",
+        "6f98778932a3cda4d19f6705a8aa21452be240b140072ea1f253e49029017504"
+      ],
+      "usr/local/lib/bmi30-peer-bluetooth/bluez_service.py": [
+        "3ee431c74abfc4503f402c1d0384690d9cdf76ad7dc5f6a18068c0259715fef9",
+        "084f28e207e6b51c2c13f6477da649e2cacebf8c953080d351a74f714f4f69b9"
+      ],
+      "usr/local/lib/bmi30-peer-bluetooth/exchange-parent.py": [
+        "7d836509216a4ee8ca20fbb79b92787b6547e9f87784a6b22877fbb233cc3495",
+        "7d836509216a4ee8ca20fbb79b92787b6547e9f87784a6b22877fbb233cc3495"
+      ],
+      "usr/local/lib/bmi30-peer-bluetooth/peer_service_exchange.py": [
+        "858afd1d2186aa55f507a4d35e6101cb200f2ee586d453281c4fdf868c0af792",
+        "858afd1d2186aa55f507a4d35e6101cb200f2ee586d453281c4fdf868c0af792"
+      ]
+    },
+    "bmi30-peer-writer": {
+      "etc/systemd/system/bmi30-network.service.d/zzzzz-bmi30-peer-writer.conf": [
+        "5c8f938a5be0b9edb2e65363df7905593d0f8fbb8670f44a3d7a66bb6c238b46",
+        "5c8f938a5be0b9edb2e65363df7905593d0f8fbb8670f44a3d7a66bb6c238b46"
+      ],
+      "usr/local/lib/bmi30-peer-writer/bluetooth-parent.py": [
+        "7e9f80578d24be89e4610fcd0105458d7a483454b2fe03dc3bde3f7bad41ae70",
+        "7e9f80578d24be89e4610fcd0105458d7a483454b2fe03dc3bde3f7bad41ae70"
+      ],
+      "usr/local/lib/bmi30-peer-writer/bluetooth_transport.py": [
+        "d5adca685560ea1067ea3e4139dad683d86ad8906cf65b709b6a5764f64fad36",
+        "d5adca685560ea1067ea3e4139dad683d86ad8906cf65b709b6a5764f64fad36"
+      ]
+    }
+  }
+}

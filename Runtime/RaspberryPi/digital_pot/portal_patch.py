@@ -22,7 +22,7 @@ def once(text, key, replace):
     return text.replace(key, replace, 1)
 
 
-def translate_catalogs(source, rows=None):
+def translate_catalogs(source, rows=None, *, remove=()):
     if rows is None:
         rows = [line.split("|") for line in read("portal_text.tsv").splitlines()]
     if any(len(row) != len(LANGUAGES) for row in rows):
@@ -49,6 +49,8 @@ def translate_catalogs(source, rows=None):
             old_name = manifest[code]
             if old_name not in renamed:
                 catalog = json.loads(gzip.decompress(old_files[old_name]))
+                for key in remove:
+                    catalog.pop(key, None)
                 for values in rows:
                     catalog[values[0]] = values[index]
                 body = json.dumps(catalog, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode()

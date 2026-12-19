@@ -167,7 +167,9 @@ class DigitalPot:
             board = read_board_info(stream._ep0_ctrl_transfer, timeout=200)
             if board["protocol"] == "BHW1" and board["hardware_revision"] == "unknown":
                 raise RuntimeError("STM32 hardware revision pending")
-            if board["protocol"] != "BHW1" or board["mcp4261_detected"] is not True:
+            if (board["protocol"] != "BHW1" or board["hardware_revision"] != "v1.1"
+                    or board["mcp4261_detected"] is not True):
+                self._reset_control()
                 self.supported = False
                 raise FeatureUnavailable(FEATURE)
             uid = canonical_com1_uid(stream.get_communication_recovery(force=True))

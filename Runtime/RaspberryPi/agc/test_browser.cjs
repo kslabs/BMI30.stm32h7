@@ -7,18 +7,47 @@ const data=JSON.parse(execFileSync(process.env.PYTHON || 'python',['-B','-c',Str
 import ast, gzip, json, re, sys
 from pathlib import Path
 sys.stdout.reconfigure(encoding='utf-8')
-p=Path("Runtime/RaspberryPi/host/bmi30_split_bundles/2026-12-18-183000-agc/project")
+p=Path("Runtime/RaspberryPi/host/bmi30_split_bundles/2026-12-19-100000-agc/project")
 s=(p/"hotspot_info_server.py").read_text(encoding="utf-8")
 def literal(text, name):
     return ast.literal_eval(re.search("^"+name+" = (.*)$",text,re.M)[1])
 assets=literal(s,"LANGUAGE_FILES")
 tag=literal(s,"BMI30_I18N_BOOTSTRAP")
+style=re.search(r'<style>\s*:root\{\{.*?</style>',s[s.index('<title>BMI30 - Management Portal</title>'):],re.S)[0]
 section=re.search(r'<section id="digital-pot".*?</section>',s,re.S)[0]
 script=re.search(r"\(function \(\) \{\{\s+const box = document.getElementById\('digital-pot'\).*?\}\}\(\)\);",s,re.S)[0]
 html=literal((p/'host/BMI30.001.py.2026-11-06-111748').read_text(encoding='utf-8'),"SERVICE_HTML")
-print(json.dumps(dict(section=section,tag=tag,script=script.replace("{{","{").replace("}}","}"),html=html,
+print(json.dumps(dict(section=section,tag=tag,style=style.format(),script=script.replace("{{","{").replace("}}","}"),html=html,
     assets={k:gzip.decompress(v).decode() for k,v in assets.items()})))
 `],{maxBuffer:20e6}));
+async function checkTargetRow(page,lang) {
+  const section=page.locator('#digital-pot');
+  const target=lang==='ru'?'Целевой уровень n':'Target n';
+  for(const width of [320,375,1280]){
+    await page.setViewportSize({width,height:720});
+    const label=await section.locator('[data-pot-auto]').evaluate(el=>el.labels[0].innerText);
+    assert.match(label,lang==='ru'?/АРУ/:/AGC|Automatic gain control/);
+    for(const [id,channel] of [[1,'Upper|Верх|ADC1'],[0,'Lower|Ниж|ADC2']]){
+      const name=new RegExp('(?=.*'+target+')(?=.*(?:'+channel+'))','i');
+      const input=section.getByRole('spinbutton',{name});
+      assert.equal(await input.getAttribute('id'),'agc-target-'+id);
+    }
+    const row=await section.evaluate(el=>{
+      const rect=el.getBoundingClientRect();
+      const fields=['[data-pot-auto]','#agc-target-1','#agc-target-0'].map(selector=>{
+        const {left,right,top,bottom}=el.querySelector(selector).getBoundingClientRect();
+        return {left,right,top,bottom};
+      });
+      return {fields,left:rect.left,right:rect.right,overflow:el.scrollWidth-el.clientWidth};
+    });
+    const diagnostic=JSON.stringify({lang,width,row});
+    const {fields}=row;
+    assert.ok(row.left>=0 && row.right<=width+1 && row.overflow<2,diagnostic);
+    assert.ok(fields.every(({left,right},i)=>right>left && left>=row.left-1 && right<=row.right+1 &&
+      (!i || left>=fields[i-1].right-1)),diagnostic);
+    assert.ok(Math.max(...fields.map(f=>f.top))<Math.min(...fields.map(f=>f.bottom)),diagnostic);
+  }
+}
 (async()=>{
   for(const [,js] of data.html.matchAll(/<script>([\s\S]*?)<\/script>/gi)) new vm.Script(js);
   const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -46,7 +75,11 @@ print(json.dumps(dict(section=section,tag=tag,script=script.replace("{{","{").re
       if(name==='scope')return route.fulfill({body:data.html,contentType:'text/html; charset=utf-8'});
       if(name==='status')return route.fulfill({json:{detector:{agc:{upper:{target:1200,input_level:842,gain:1.06927},lower:{target:750,input_level:11250,gain:1/15}}}}});
       if(name!=='')return route.fulfill({json:{}});
-      return route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html lang="en"><head>'+data.tag+'</head><body><button data-panel="operation"></button><div id="panel-operation" class="is-active">'+data.section+'</div><script>'+data.script+'</script></body></html>'});
+      return route.fulfill({contentType:'text/html; charset=utf-8',body:
+        '<!doctype html><html lang="en"><head>'+data.style+data.tag+'</head><body><main class="panel">'+
+        '<button data-panel="operation"></button><section id="panel-operation" class="portal-panel is-active">'+
+        '<form class="config-form operation-config-form">'+data.section+'</form></section></main>'+
+        '<script>'+data.script+'</script></body></html>'});
     });
     await page.goto('http://agc.test/');
     await page.waitForSelector('#digital-pot:not([hidden])');
@@ -64,12 +97,26 @@ print(json.dumps(dict(section=section,tag=tag,script=script.replace("{{","{").re
     assert.deepEqual(state.targets,{upper:1200,lower:750});
     assert.ok(state.auto_active && writes.every(x=>x.stm32_uid96===state.stm32_uid96));
     assert.ok(await page.locator('[data-pot-range]').first().isDisabled());
+    await checkTargetRow(page,'en');
     await page.evaluate(()=>window.BMI30I18n.setLanguage('ru'));
-    await page.waitForFunction(()=>document.querySelector('#digital-pot').innerText.includes('Целевой уровень n'));
-    assert.ok((await page.locator('#digital-pot').innerText()).includes('АРУ'));
+    await page.waitForFunction(()=>document.querySelector('#digital-pot').innerText.includes('АРУ'));
+    await checkTargetRow(page,'ru');
     await auto.uncheck();
     await page.waitForFunction(()=>!document.querySelector('[data-pot-range]').disabled);
     assert.equal(state.auto_active,false);
+    // Both targets are saved. An older STM32 must still allow manual adjustment only.
+    const refresh=()=>page.evaluate(()=>document.querySelector('[data-panel="operation"]').click());
+    assert.ok(await auto.isEnabled());
+    state.phase_safe=false;
+    await refresh();
+    await page.waitForFunction(()=>document.querySelector('[data-pot-auto]').disabled);
+    assert.equal(await page.locator('[data-pot-range]:enabled').count(),2);
+    assert.doesNotMatch(await page.locator('#digital-pot').innerText(),/STM32|1\.2\.66/);
+    // A non-1.1 PCB has no digital potentiometer section.
+    Object.assign(state,{supported:false,available:false,channels:[null,null]});
+    await refresh();
+    await page.locator('#digital-pot').waitFor({state:'hidden'});
+    assert.equal(writes.length,4);
     await page.goto('http://agc.test/scope');
     await page.waitForFunction(()=>typeof detectorNoiseHtml==='function');
     await page.waitForFunction(()=>document.querySelector('#detUpperNoise')?.textContent.includes('1200'));
