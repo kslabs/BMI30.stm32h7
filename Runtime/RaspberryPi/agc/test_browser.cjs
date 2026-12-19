@@ -7,7 +7,7 @@ const data=JSON.parse(execFileSync(process.env.PYTHON || 'python',['-B','-c',Str
 import ast, gzip, json, re, sys
 from pathlib import Path
 sys.stdout.reconfigure(encoding='utf-8')
-p=Path("Runtime/RaspberryPi/host/bmi30_split_bundles/2026-12-19-103000-agc/project")
+p=Path("Runtime/RaspberryPi/host/bmi30_split_bundles/2026-12-19-115000-agc/project")
 s=(p/"hotspot_info_server.py").read_text(encoding="utf-8")
 def literal(text, name):
     return ast.literal_eval(re.search("^"+name+" = (.*)$",text,re.M)[1])
@@ -74,7 +74,11 @@ async function checkTargetRow(page,lang) {
         return route.fulfill({json:state});
       }
       if(name==='scope')return route.fulfill({body:data.html,contentType:'text/html; charset=utf-8'});
-      if(name==='status')return route.fulfill({json:{detector:{agc:{upper:{target:1200,input_level:842,gain:1.06927},lower:{target:750,input_level:11250,gain:1/15}}}}});
+      if(name==='status')return route.fulfill({json:{mode:{selected:6},detector:{
+        active:true,enabled:true,settings:{noise_window_s:2},lvl0:81120,lvl1:1250,
+        noise_avg0:27040,noise_avg1:100,noise_ref0:11,noise_mean0:22,
+        agc:{upper:{confirmed_code:128,target:1200,input_level:842,gain:1.06927,mean:15},
+             lower:{confirmed_code:256,target:750,input_level:11250,gain:1/15}}}}});
       if(name!=='')return route.fulfill({json:{}});
       return route.fulfill({contentType:'text/html; charset=utf-8',body:
         '<!doctype html><html lang="en"><head>'+data.style+data.tag+'</head><body><main class="panel">'+
@@ -131,11 +135,24 @@ async function checkTargetRow(page,lang) {
     assert.equal(writes.length,5);
     await page.goto('http://agc.test/scope');
     await page.waitForFunction(()=>typeof detectorNoiseHtml==='function');
-    await page.waitForFunction(()=>document.querySelector('#detUpperNoise')?.textContent.includes('1200'));
+    await page.waitForFunction(()=>document.querySelector('#detUpperNoise')?.textContent.includes('27040'));
     const readout=await page.locator('#detUpperNoise .det-noise-num').allTextContents();
-    assert.deepEqual(readout,['1200','842','×1.069']);
-    assert.deepEqual(await page.locator('#detLowerNoise .det-noise-num').allTextContents(),['750','11250','×0.067']);
-    for(const width of [375,1280]){
+    assert.deepEqual(readout,['×1.733','9000','27040','3x']);
+    assert.deepEqual(await page.locator('#detLowerNoise .det-noise-num').allTextContents(),['×0.067','22500','100','13x']);
+    const tooltip=await page.locator('#detUpperNoise').getAttribute('data-tooltip');
+    assert.match(tooltip,/n₁ .*n \/ K²/);
+    assert.match(tooltip,/P95/);
+    assert.match(tooltip,/2 (с|s)\./);
+    const cases=await page.evaluate(()=>{
+      const sample=(code,n,peak,running=true)=>{
+        const el=document.createElement('span');
+        el.innerHTML=detectorNoiseHtml({agc:{upper:{confirmed_code:code,gain:3}},noise_avg0:n,lvl0:peak},'upper',0,running);
+        return Array.from(el.querySelectorAll('.det-noise-num'),e=>e.textContent);
+      };
+      return [sample(null,100,12),sample(0,100,50,false),sample(257,0,1),sample(0,11.56,6)];
+    });
+    assert.deepEqual(cases,[['—','—','100','<1x'],['×3.400','—','—','—'],['—','—','—','—'],['×3.400','1','12','1x']]);
+    for(const width of [320,375,640,768,1280]){
       await page.setViewportSize({width,height:720});
       const box=await page.locator('#detUpperNoise').boundingBox();
       const bounds=await page.locator('#detUpperNoise i').evaluateAll(nodes=>nodes.map(el=>{

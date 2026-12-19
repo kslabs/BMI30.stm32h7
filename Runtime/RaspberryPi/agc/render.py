@@ -89,20 +89,11 @@ def core(raw):
                '                    "agc": self.digital_pot.snapshot(),\n                    "noise_ref0": det_noise_ref0,')
     line = re.search(r"^SERVICE_HTML = (.*)$", src, re.M)
     html = ast.literal_eval(line[1])
-    i = html.index("function detectorLevelText(")
-    j = html.index("function ensureDetectorMarkup(", i)
-    html = html[:i] + text("scope.js") + html[j:]
-    i = html.index("  let upSnr=Number(det.noise_avg0)")
-    j = html.index("  let upSeen=",i)
-    html = html[:i] + """  let agc=det.agc||{};
-  let upNoise=detectorNoiseHtml(agc.upper),loNoise=detectorNoiseHtml(agc.lower);
-  let upNoiseTitle=detectorNoiseDescription()+detectorEvidenceDescription(det,'upper',0);
-  let loNoiseTitle=detectorNoiseDescription()+detectorEvidenceDescription(det,'lower',1);
-""" + html[j:]
+    html = scope_markup(html, "function detectorLevelText(", "  let upSnr=Number(det.noise_avg0)")
     html = once(html, "detector:{enabled:!!det.enabled,active:!!det.active,thr0:",
                 "detector:{agc:det.agc||{},enabled:!!det.enabled,active:!!det.active,thr0:")
     html = once(html, "7ch minmax(10ch,1fr) 1ch minmax(12ch,1fr) 1ch minmax(10ch,1fr) 1ch 6ch!important",
-                "3ch minmax(10ch,1fr) 5ch minmax(10ch,1fr) 8ch!important")
+                SCOPE_GRID)
     html = once(html, "/* Native levels need room for 10-digit products and fractional noise. */",
                 ".metric span.det-noise .det-noise-label{display:inline-block!important;text-align:right;font-size:inherit!important}")
     html = once(html, ".metric span.det-noise{width:320px!important}",
@@ -115,4 +106,34 @@ def core(raw):
             if row[0] in ("Target n", "Input level", "Confirmed gain"):
                 data[code][row[0]] = row[index]
     html = once(html, catalogs[1], json.dumps(data, ensure_ascii=False, separators=(",",":")))
+    return once(src, line[0], "SERVICE_HTML = " + repr(html)).encode()
+
+
+SCOPE_GRID = "10ch 7ch 1ch minmax(0,1.15fr) 1ch minmax(0,1fr) 1ch 7ch!important"
+
+
+def scope_markup(html, functions, readings):
+    i = html.index(functions)
+    j = html.index("function ensureDetectorMarkup(", i)
+    html = html[:i] + text("scope.js") + html[j:]
+    i = html.index(readings)
+    j = html.index("  let upSeen=", i)
+    html = html[:i] + """  let upNoise=detectorNoiseHtml(det,'upper',0,detRunning),loNoise=detectorNoiseHtml(det,'lower',1,detRunning);
+  let noiseTitle=detectorNoiseDescription(det);
+  let upNoiseTitle=noiseTitle+detectorEvidenceDescription(det,'upper',0);
+  let loNoiseTitle=noiseTitle+detectorEvidenceDescription(det,'lower',1);
+""" + html[j:]
+    return once(html, "</style>", """.metric span.det-noise .det-noise-num{text-align:center}
+.metric span.det-noise .det-noise-label{text-align:left}
+@media(min-width:1181px){.metric span.det-noise{font-size:11px!important}}
+@media(max-width:360px){.metric span.det-noise{font-size:8px!important}}
+</style>""")
+
+
+def refresh_scope(raw):
+    """Update just the two readouts in an existing AGC scope."""
+    src = raw.decode()
+    line = re.search(r"^SERVICE_HTML = (.*)$", src, re.M)
+    html = scope_markup(ast.literal_eval(line[1]), "function detectorNoiseHtml(", "  let agc=det.agc||{};")
+    html = once(html, "3ch minmax(10ch,1fr) 5ch minmax(10ch,1fr) 8ch!important", SCOPE_GRID)
     return once(src, line[0], "SERVICE_HTML = " + repr(html)).encode()

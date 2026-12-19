@@ -23,7 +23,7 @@ from urllib.error import HTTPError
 from uuid import uuid4
 
 HERE = Path(__file__).resolve().parent
-PROJECT = HERE.parent / "host/bmi30_split_bundles/2026-12-19-103000-agc/project"
+PROJECT = HERE.parent / "host/bmi30_split_bundles/2026-12-19-115000-agc/project"
 HOST = PROJECT / "host"
 CORE = HOST / "BMI30.001.py.2026-11-06-111748"
 ENGINE = HOST / "BMI30.200.py.2026-11-04-185916"
